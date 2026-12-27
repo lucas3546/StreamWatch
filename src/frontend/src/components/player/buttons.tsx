@@ -41,7 +41,7 @@ export function Play({ tooltipPlacement }: MediaButtonProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <PlayButton className={buttonsSizeClass}>
+        <PlayButton className={buttonClass}>
           {isPaused ? (
             <PlayIcon className={buttonsSizeClass} />
           ) : (

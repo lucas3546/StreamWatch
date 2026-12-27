@@ -24,18 +24,31 @@ public class S3StorageService : IStorageService
     
     public async Task<UploadedFile> UploadAsync(Stream fileStream, string fileName, string contentType)
     {
-        var request = new PutObjectRequest
+        var start = fileStream.CanSeek ? fileStream.Position : (long?)null;
+        PutObjectRequest CreateRequest() => new()
         {
             BucketName = _bucketName,
             Key = fileName,
             InputStream = fileStream,
+            AutoCloseStream = false,
             ContentType = contentType,
             DisablePayloadSigning = true,
         };
         
-        var response = await _s3.PutObjectAsync(request);
-        
-        return new UploadedFile(fileName, GetPublicUrl(fileName),_bucketName, request.ContentType, null, null);
+        try
+        {
+            await _s3.PutObjectAsync(CreateRequest());
+        }
+        catch (HttpRequestException ex) when (start.HasValue &&
+            ex.HttpRequestError == HttpRequestError.SecureConnectionError)
+        {
+            // Retry a failed TLS handshake once, replaying the same object from its original offset.
+            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            fileStream.Position = start.Value;
+            await _s3.PutObjectAsync(CreateRequest());
+        }
+
+        return new UploadedFile(fileName, GetPublicUrl(fileName), _bucketName, contentType, null, null);
     }
 
     public Task DeleteAsync(string fileName)

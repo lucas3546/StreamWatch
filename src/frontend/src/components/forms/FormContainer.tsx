@@ -3,21 +3,20 @@ import type { ReactNode } from "react";
 interface FormContainerProps {
   children: ReactNode;
   className?: string;
+  compact?: boolean;
 }
 
 export default function FormContainer({
   children,
-  className,
+  className = "",
+  compact = false,
 }: FormContainerProps) {
   return (
     <div
       className={`
-        w-full
-        p-2
-        flex flex-col gap-2
-        sm:max-w-3xl sm:mx-auto sm:my-6
-        sm:bg-neutral-900/60 sm:backdrop-blur-md sm:border sm:border-neutral-700 sm:rounded-xl sm:shadow-md
-        overflow-y-auto
+        mx-auto my-4 flex w-full flex-col gap-3 overflow-y-auto p-4
+        sm:my-8 sm:rounded-2xl sm:border sm:border-defaultbordercolor sm:bg-neutral-900 sm:p-7 sm:shadow-xl
+        ${compact ? "max-w-md" : "max-w-3xl"}
         ${className}
       `}
     >

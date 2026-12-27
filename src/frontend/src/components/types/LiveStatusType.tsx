@@ -1,1 +1,1 @@
-export type LiveStatusType = "live" | "sync" | "offline";
+export type LiveStatusType = "live" | "sync";

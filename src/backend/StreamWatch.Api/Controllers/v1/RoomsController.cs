@@ -1,18 +1,14 @@
-using MaxMind.GeoIP2.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
-using StreamWatch.Api.Infraestructure.Extensions;
 using StreamWatch.Api.Hubs;
+using StreamWatch.Api.Infraestructure.Extensions;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Models;
 using StreamWatch.Application.Requests;
 using StreamWatch.Application.Responses;
 using StreamWatch.Core.Cache;
-using StreamWatch.Core.Constants;
-using StreamWatch.Api.Infraestructure.Models;
-using StreamWatch.Application.Services;
 
 namespace StreamWatch.Api.Controllers.v1;
 
@@ -78,7 +74,7 @@ public class RoomsController : ControllerBase
             return response.ToActionResult(HttpContext);
         }
         return response.ToActionResult(HttpContext);
-        
+
     }
 
     [HttpGet("paged")]
@@ -107,8 +103,10 @@ public class RoomsController : ControllerBase
 
         var room = await _roomService.GetRoomByIdAsync(request.RoomId);
 
-        if (room is null) return NotFound();
-
+        if (room is null)
+        {
+            return NotFound();
+        }
 
         string? uploadedFileName = null;
 
@@ -129,17 +127,23 @@ public class RoomsController : ControllerBase
 
             uploadedFileName = uploadedFile.Data?.thumbPublicUrl;
         }
-        
+
         if (request.Message.StartsWith("/wh "))
         {
 
             var parts = request.Message.Substring(4).Split(' ', 2);
 
-            if(parts.Length != 2 ) return BadRequest();
+            if (parts.Length != 2)
+            {
+                return BadRequest();
+            }
 
             var targetUser = await _userSessionService.GetUserSessionByNameInRoomAsync(request.RoomId, parts[0]);
 
-            if(targetUser == null) return BadRequest("User not found to whisper!");
+            if (targetUser == null)
+            {
+                return BadRequest("User not found to whisper!");
+            }
 
             request.Message = parts[1];
 
@@ -161,7 +165,7 @@ public class RoomsController : ControllerBase
     public async Task<ActionResult<PlaylistVideoItem>> AddVideoToPlaylist(AddVideoToPlaylistRequest request)
     {
         var result = await _roomService.AddVideoToPlaylist(request);
-        
+
         return result.ToActionResult(HttpContext);
     }
 
@@ -189,5 +193,5 @@ public class RoomsController : ControllerBase
         return result.ToActionResult(HttpContext);
     }
 
-    
+
 }

@@ -1,14 +1,46 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { AiOutlineArrowDown } from "react-icons/ai";
+import { useUser } from "../../../contexts/UserContext";
 import { useRoomStore } from "../../../stores/roomStore";
 import RoomChatInputMessage from "./Chat/RoomChatInputMessage";
 import type { SelectedMessageType } from "../../types/SelectedMessageType";
 import RoomChatMessage from "./Chat/RoomChatMessage";
 
+function isScrolledToBottom({ scrollHeight, clientHeight, scrollTop }: HTMLDivElement) {
+  // Allow for fractional scroll positions at different zoom levels.
+  return scrollHeight - clientHeight - scrollTop <= 2;
+}
+
 export default function RoomChat() {
+  const { user } = useUser();
+  const roomUsers = useRoomStore((state) => state.roomUsers);
+  const roomPictures = new Map(roomUsers.map((member) => [member.userId, member.profilePic]));
   const chatMessages = useRoomStore((state) => state.chatMessages);
   const isLeader = useRoomStore((state) => state.isLeader);
-  const liveStatus = useRoomStore((state) => state.liveButtonAlive);
   const [selectedMessage, setSelectedMessage] = useState<SelectedMessageType>();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+
+  useLayoutEffect(() => {
+    const viewport = scrollRef.current;
+    const messages = messagesRef.current;
+    if (!viewport || !messages) return;
+
+    const syncScroll = () => {
+      if (isAtBottom) {
+        viewport.scrollTop = viewport.scrollHeight;
+      } else if (isScrolledToBottom(viewport)) {
+        setIsAtBottom(true);
+      }
+    };
+
+    syncScroll();
+    const observer = new ResizeObserver(syncScroll);
+    observer.observe(viewport);
+    observer.observe(messages);
+    return () => observer.disconnect();
+  }, [isAtBottom]);
 
   const onSelectMessage = (id: string, userName: string, content: string) => {
     const obj: SelectedMessageType = {
@@ -22,15 +54,37 @@ export default function RoomChat() {
 
   return (
     <>
-      <div className="overflow-y-auto p-4 pb-20 min-h-0 h-full">
-        <div className="flex-1 overflow-y-auto flex flex-col gap-2">
-          {chatMessages.map((msg) => (
-            <RoomChatMessage
-              msg={msg}
-              onSelectedMessage={onSelectMessage}
-            ></RoomChatMessage>
-          ))}
+      <div className="relative flex-1 min-h-0">
+        <div
+          ref={scrollRef}
+          className="h-full overflow-y-auto p-4"
+          onScroll={(event) => setIsAtBottom(isScrolledToBottom(event.currentTarget))}
+        >
+          <div ref={messagesRef} className="flex flex-col gap-2">
+            {chatMessages.map((msg) => (
+              <RoomChatMessage
+                key={msg.id}
+                msg={msg}
+                profilePicUrl={
+                  (msg.fromMe && user?.picture) ||
+                  msg.profilePicUrl ||
+                  roomPictures.get(msg.userId)
+                }
+                onSelectedMessage={onSelectMessage}
+              />
+            ))}
+          </div>
         </div>
+        {!isAtBottom && (
+          <button
+            type="button"
+            aria-label="Jump to latest message"
+            onClick={() => setIsAtBottom(true)}
+            className="absolute bottom-3 right-4 grid size-9 cursor-pointer place-items-center rounded-full border border-neutral-600 bg-neutral-800 text-white shadow-lg hover:bg-neutral-700"
+          >
+            <AiOutlineArrowDown size={18} />
+          </button>
+        )}
       </div>
       <p className="text-[10px] text-gray-400 text-center">
         Type{" "}
@@ -42,11 +96,6 @@ export default function RoomChat() {
               ★ You are the leader of this room ★
           </p>
         )}
-        {(!isLeader && liveStatus === "offline") && <p className="md:hidden text-[10px] text-gray-300 mt-1 text-center select-none">
-            Click the
-            <span className="font-mono text-red-500 animate-pulse">{" <offline> "}</span>{" "}
-            button to sync with the room leader.
-          </p>}
       <RoomChatInputMessage
         selectedMessage={selectedMessage}
         setSelectedMessage={setSelectedMessage}

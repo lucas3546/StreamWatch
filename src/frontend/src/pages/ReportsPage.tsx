@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getPagedReports,
   type GetPagedReportItemResponse,
@@ -21,7 +21,7 @@ export default function ReportsPage() {
     useState<ReportStateType>("NotReviewed");
   const pageSize = 8;
 
-  const fetchData = async (page: number) => {
+  const fetchData = useCallback(async (page: number) => {
     setLoading(true);
     const request: GetPagedReportsRequest = {
       pageNumber: page,
@@ -40,14 +40,14 @@ export default function ReportsPage() {
       return [...prev, ...newItems];
     });
     setLoading(false);
-  };
+  }, [reportState]);
 
   useEffect(() => {
     setReports([]);
     setPageNumber(1);
     setHasMore(true);
-    fetchData(1);
-  }, [reportState]);
+    void fetchData(1);
+  }, [fetchData]);
 
   const handleScroll = () => {
     const el = listRef.current;
@@ -63,13 +63,14 @@ export default function ReportsPage() {
   useEffect(() => {
     if (!connection) return;
 
-    connection.on("ReceiveReport", (rep: GetPagedReportItemResponse) => {
+    const onReport = (rep: GetPagedReportItemResponse) => {
       console.log("Received report", rep);
       setReports((prev) => [rep, ...prev]);
-    });
+    };
+    connection.on("ReceiveReport", onReport);
 
     return () => {
-      connection.off("ReceiveReport");
+      connection.off("ReceiveReport", onReport);
     };
   }, [connection]);
 

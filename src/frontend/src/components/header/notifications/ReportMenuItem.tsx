@@ -20,7 +20,7 @@ const categoryColorMap: Record<ReportCategoryType, string> = {
 
 const targetColorMap: Record<"User" | "Room", string> = {
   User: "text-blue-300",
-  Room: "text-purple-300",
+  Room: "text-accent",
 };
 
 export default function ReportMenuItem({ report }: ReportMenuItemProps) {

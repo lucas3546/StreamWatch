@@ -133,7 +133,7 @@ export default function RoomSettingsModal() {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          className="bg-neutral-800 text-gray-200 hover:text-white rounded-lg px-2 py-1 transition-colors outline-none focus:ring-1 focus:ring-neutral-500"
+          className="bg-neutral-800 text-gray-200 hover:text-white rounded-lg px-2 py-1 transition-colors outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent"
         />
         <FieldError errors={fieldErrors} name="title" />
 
@@ -141,7 +141,7 @@ export default function RoomSettingsModal() {
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="bg-neutral-800 text-gray-200 hover:text-white rounded-lg px-2 py-1 transition-colors outline-none focus:ring-1 focus:ring-neutral-500"
+          className="bg-neutral-800 text-gray-200 hover:text-white rounded-lg px-2 py-1 transition-colors outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent"
         >
           {categories.map((cat) => (
             <option key={cat} value={cat}>
@@ -176,6 +176,7 @@ export default function RoomSettingsModal() {
           <FieldError errors={fieldErrors} name="isPublic" />
         </div>
       </div>
+      {generalError && <p role="alert" className="text-sm text-red-400">{generalError}</p>}
     </BaseModal>
   );
 }

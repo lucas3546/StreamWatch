@@ -1,4 +1,3 @@
-import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import DefaultLayout from "./layouts/DefaultLayout.tsx";
@@ -49,7 +48,7 @@ const router = createBrowserRouter([
       },
       {
         path: "/categories/:categoryName",
-        element: <RoomsPage key={location.pathname} order="Recent" />,
+        element: <RoomsPage order="Recent" />,
       },
 
       { path: "/register", element: <RegisterPage /> },

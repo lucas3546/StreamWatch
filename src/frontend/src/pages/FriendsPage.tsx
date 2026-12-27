@@ -91,9 +91,9 @@ export default function FriendsPage() {
         <div className="flex flex-row w-full gap-2 justify-center border-b-1  border-defaultbordercolor mb-2">
           <button
             onClick={() => setActiveTab("friends")}
-            className={`text-xl w-full font-medium cursor-pointer ${
+            className={`text-sm py-3 w-full font-semibold transition-colors cursor-pointer ${
               activeTab === "friends"
-                ? "border-b-2  border-neutral-200 text-neutral-200"
+                ? "border-b-2 border-accent text-accent"
                 : "text-gray-400 hover:text-gray-200"
             }`}
           >
@@ -101,9 +101,9 @@ export default function FriendsPage() {
           </button>
           <button
             onClick={() => setActiveTab("search")}
-            className={`text-xl w-full font-medium cursor-pointer ${
+            className={`text-sm py-3 w-full font-semibold transition-colors cursor-pointer ${
               activeTab === "search"
-                ? "border-b-2 border-neutral-200 text-neutral-200"
+                ? "border-b-2 border-accent text-accent"
                 : "text-gray-400 hover:text-gray-200"
             }`}
           >

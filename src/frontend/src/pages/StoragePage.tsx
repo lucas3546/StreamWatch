@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import VideoItemCard from "../components/cards/VideoItemCard";
 import { DateTime } from "luxon";
-import { getOverview, type StorageResponse } from "../services/storageService";
+import { getOverview, type StorageOverviewResponse } from "../services/storageService";
 import UploadVideoModal from "../components/modals/UploadVideoModal";
 import { IoMdCloudUpload } from "react-icons/io";
 import Icon from "../components/icon/Icon";
 import formatBytes from "../utils/byteFormatter";
 
 export default function StoragePage() {
-  const [videos, setVideos] = useState<StorageResponse | null>();
+  const [videos, setVideos] = useState<StorageOverviewResponse | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -26,8 +26,8 @@ export default function StoragePage() {
   return (
     <>
       <div className="flex-col">
-        <h2 className="text text-3xl text-center p-2">Storage</h2>
-        <p className="text text-md text-center p-2 border-b-defaultbordercolor border-b-1">
+        <h2 className="text-2xl sm:text-3xl px-5 pt-5">Storage</h2>
+        <p className="text-sm text-neutral-400 px-5 py-3">
           This is your temporal storage, you can upload videos up to 2gb, and
           will be deleted in 24 hours
         </p>
@@ -42,12 +42,14 @@ export default function StoragePage() {
             onUploaded={onUploadedVideo}
           ></UploadVideoModal>
           <p className="inline-block bg-neutral-800/80 text-neutral-300 px-3 py-1.5 rounded-md text-sm shadow-sm border border-neutral-700">
-            {videos && formatBytes(videos?.storageUse)} / 5GB
+            {videos
+              ? `${formatBytes(videos.storageUse)} / ${formatBytes(videos.limitUsagePerUser)}`
+              : "…"}
           </p>
         </div>
       </div>
 
-      <div className="grid gap-2 p-2 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+      <div className="grid gap-4 p-5 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
         {videos?.medias.map((x) => (
           <VideoItemCard
             id={x.mediaId}

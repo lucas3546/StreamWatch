@@ -9,6 +9,9 @@ export interface RoomState {
   isPublic: boolean;
   videoProvider: string;
   leaderAccountId: string;
+  playlistItemId: string | null;
+  playbackVersion: number;
+  videoRevision: number;
   isPaused: boolean;
   lastLeaderUpdateTime: number;
   currentVideoTime: number;
@@ -16,3 +19,9 @@ export interface RoomState {
   createdAt: string;
   usersCount: number;
 }
+
+export type PlaybackState = Pick<RoomState,
+  "id" | "leaderAccountId" | "playlistItemId" | "playbackVersion" | "videoRevision" |
+  "videoUrl" | "videoProvider" | "thumbnailUrl" | "currentVideoTime" |
+  "lastLeaderUpdateTime" | "isPaused"
+>;

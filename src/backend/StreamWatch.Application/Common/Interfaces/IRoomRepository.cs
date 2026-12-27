@@ -5,6 +5,7 @@ namespace StreamWatch.Application.Common.Interfaces;
 
 public interface IRoomRepository
 {
+    Task<IAsyncDisposable> LockAsync(string roomId, CancellationToken ct = default);
     Task<RoomCache?> GetByIdAsync(string id, CancellationToken ct = default);
     Task<string> SaveAsync(RoomCache room, CancellationToken ct = default);
     Task UpdateAsync(RoomCache room, CancellationToken ct = default);

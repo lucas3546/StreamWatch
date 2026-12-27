@@ -2,6 +2,7 @@ export interface RoomChatMessageType {
   id: string;
   userName: string;
   userId: string;
+  profilePicUrl?: string | null;
   text: string;
   fromMe: boolean;
   countryCode: string;

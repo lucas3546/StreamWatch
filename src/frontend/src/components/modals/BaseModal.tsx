@@ -37,10 +37,10 @@ export default function BaseModal({
         className="relative z-50"
       >
         <div
-          className={`fixed inset-0 flex w-screen items-center justify-center p-4 ${blurBackground && "bg-black/50 backdrop-blur-sm"}`}
+          className={`fixed inset-0 flex w-screen items-center justify-center p-4 ${blurBackground && "bg-black/70 backdrop-blur-sm"}`}
         >
-          <DialogPanel className="max-w-md w-full bg-neutral-900 rounded-xl shadow-xl border border-neutral-700 p-6 text-center space-y-4">
-            <DialogTitle className="text-2xl font-bold text-white drop-shadow-sm">
+          <DialogPanel className="max-w-md w-full bg-neutral-900 max-h-[90dvh] overflow-y-auto rounded-2xl shadow-2xl border border-neutral-700 p-6 text-center space-y-4">
+            <DialogTitle className="text-xl font-semibold text-white drop-shadow-sm">
               {title}
             </DialogTitle>
 

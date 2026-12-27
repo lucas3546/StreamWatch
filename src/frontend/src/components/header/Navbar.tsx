@@ -1,10 +1,8 @@
 import { IoIosRadio } from "react-icons/io";
 import Icon from "../icon/Icon";
-import SearchBar from "./searchbar/SearchBar";
 import { GiHamburgerMenu } from "react-icons/gi";
 import { type Dispatch, type SetStateAction } from "react";
-import { Link } from "react-router";
-import { useNavigate } from "react-router";
+import { Link, useLocation, useParams, useNavigate } from "react-router";
 import NotificationMenu from "./notifications/NotificationMenu";
 import { useUser } from "../../contexts/UserContext";
 import ReportsMenu from "./notifications/ReportsMenu";
@@ -14,6 +12,9 @@ interface NavbarProps {
 }
 
 export default function Navbar({ setSidebarOpen }: NavbarProps) {
+  const { pathname } = useLocation();
+  const { categoryName } = useParams();
+  const page = categoryName || (pathname.startsWith("/rooms/create") ? "rooms/create" : pathname.split("/")[1]) || "home";
   const navigate = useNavigate();
   const { user } = useUser();
 
@@ -26,38 +27,39 @@ export default function Navbar({ setSidebarOpen }: NavbarProps) {
   };
 
   return (
-    <div className="bg-basecolor px-2 min-h-14 w-full flex justify-between items-center border-b border-defaultbordercolor shadow-md md:px-4">
-      <div className="flex items-center gap-3">
+    <div className="bg-basecolor/95 px-2 py-1 min-h-14 w-full grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center border-b border-defaultbordercolor md:px-5">
+      <div className="flex items-center gap-1 sm:gap-3">
         <button
+          aria-label="Toggle navigation"
           onClick={() => setSidebarOpen((prev) => !prev)}
           className="p-2 rounded-md hover:bg-neutral-700/50 transition-colors cursor-pointer"
         >
           <Icon icon={GiHamburgerMenu} size={20} />
         </button>
 
-        <Link
-          to="/home"
-          className="text-xl md:text-2xl font-semibold text-white hover:text-gray-200 transition-colors"
-        >
+        <Link to="/home" className="wordmark text-base sm:text-xl">
           StreamWatch
         </Link>
       </div>
 
-      {/* 
-      <div className="hidden md:flex md:w-2/3 md:px-3">
-        <SearchBar />
-      </div>
-    */}
-      <div className="flex items-center gap-3">
+      <span
+        aria-current="page"
+        className="current-page col-span-2 row-start-2 justify-self-center sm:col-span-1 sm:row-start-1 sm:col-start-2"
+      >
+        /{page}/
+      </span>
+
+      <div className="flex items-center justify-self-end gap-1 sm:gap-3">
         {(user?.role === "Admin" || user?.role === "Mod") && <ReportsMenu />}
         {user && <NotificationMenu />}
 
         <button
           onClick={createRoomButtonClicked}
-          className="flex items-center gap-2 p-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 transition-shadow shadow-sm hover:shadow-md cursor-pointer text-white font-medium"
+          aria-label="Create room"
+          className="primary-action max-sm:px-2"
         >
           <Icon icon={IoIosRadio} size={20} />
-          <span className="text-sm">Create</span>
+          <span className="hidden sm:inline">Create</span>
         </button>
       </div>
     </div>

@@ -315,7 +315,7 @@ public class AccountStorageService : IAccountStorageService
 
         decimal storageUse = videoFiles.Sum(x => x.Size);
 
-        var response = new GetStorageOverviewResponse(storageUse, videoFiles);
+        var response = new GetStorageOverviewResponse(storageUse, _options.Value.LimitUsagePerUser, videoFiles);
 
         return response;
     }

@@ -1,15 +1,12 @@
 import type { HubConnection } from "@microsoft/signalr";
-import type { User } from "../contexts/UserContext";
 import { useRoomStore } from "../stores/roomStore";
 import type { PlaylistVideoItemModel } from "../components/types/PlaylistVideoItemModel";
 
 export class RoomHubPlaylistHandlers {
   private connection: HubConnection;
-  private currentUser: User | null;
   private store = useRoomStore.getState();
-  constructor(connection: HubConnection, user: User) {
+  constructor(connection: HubConnection) {
     this.connection = connection;
-    this.currentUser = user;
   }
 
   private onReceiveNewVideoToPlaylist = (

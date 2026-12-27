@@ -74,12 +74,12 @@ export default function RegisterPage() {
   };
 
   return (
-    <FormContainer>
+    <FormContainer compact>
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col w-full text-left gap-1 p-1 overflow-y-auto"
+        className="flex flex-col gap-3 p-2 text-sm"
       >
-        <h2 className="text-3xl text-center">Register</h2>
+        <h2 className="mb-3 text-2xl text-center">Register</h2>
 
         <label className="w-full">Username:</label>
         <input
@@ -88,7 +88,7 @@ export default function RegisterPage() {
           placeholder="E.g JohnDoe322"
           className="w-full bg-neutral-800 border border-neutral-700
                      rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-neutral-500"
+                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
         ></input>
         <FieldError errors={fieldErrors} name="username" />
 
@@ -99,7 +99,7 @@ export default function RegisterPage() {
           placeholder="example@email.com"
           className="w-full bg-neutral-800 border border-neutral-700
                      rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-neutral-500"
+                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
         ></input>
         <FieldError errors={fieldErrors} name="email" />
 
@@ -110,7 +110,7 @@ export default function RegisterPage() {
           placeholder="Enter your password"
           className="w-full bg-neutral-800 border border-neutral-700
                      rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-neutral-500"
+                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
         ></input>
         <FieldError errors={fieldErrors} name="password" />
 
@@ -121,7 +121,7 @@ export default function RegisterPage() {
           placeholder="Enter your password"
           className="w-full bg-neutral-800 border border-neutral-700
                      rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-neutral-500"
+                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
         ></input>
 
         <div className="flex items-start gap-2 mt-1">
@@ -135,11 +135,11 @@ export default function RegisterPage() {
         )}
 
         {isLoading ? (
-          <button className="disabled bg-neutral-800 rounded-sm mx-auto p-2">
+          <button className="primary-action mt-2 min-h-11 opacity-60">
             Loading
           </button>
         ) : (
-          <button className="bg-neutral-700 rounded-sm mx-auto p-2 hover:bg-gray-500 cursor-pointer">
+          <button className="primary-action mt-2 min-h-11">
             Sign Up
           </button>
         )}

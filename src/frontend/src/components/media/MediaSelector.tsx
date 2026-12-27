@@ -19,7 +19,6 @@ export default function MediaSelector({ media, setMedia }: MediaSelectorProps) {
   useEffect(() => {
     const fetchMedia = async () => {
       const medias = await getOverview();
-      console.log(medias);
       setMedias(medias);
     };
     fetchMedia();
@@ -49,17 +48,18 @@ export default function MediaSelector({ media, setMedia }: MediaSelectorProps) {
             onClick={() => setMedia(item.mediaId)}
             className={`flex items-center gap-2 px-3 py-2 cursor-pointer
               hover:bg-neutral-700
-              ${media === item.mediaId ? "bg-violet-700 border-2 border-white" : ""}`}
+              ${media === item.mediaId ? "bg-primary border-2 border-white" : ""}`}
           >
             {media === item.mediaId && <p>•</p>}
 
             <img
-              src={item.fileUrl}
+              src={item.thumbnailUrl || "/nopreview.jpg"}
+              alt=""
               onError={(e) => {
-                e.currentTarget.onerror = null;
+                if (e.currentTarget.getAttribute("src") === "/nopreview.jpg") return;
                 e.currentTarget.src = "/nopreview.jpg";
               }}
-              className="w-8 h-8 object-cover rounded"
+              className="w-8 h-8 shrink-0 object-cover rounded"
             />
             <span>{getFilename(item.fileUrl)}</span>
           </div>

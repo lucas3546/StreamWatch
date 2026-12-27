@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using StreamWatch.Api.Infraestructure.Middlewares;
 using StreamWatch.Api.Infraestructure.Services;
 using StreamWatch.Application.Common.Interfaces;
@@ -125,16 +125,9 @@ public static class ConfigureServices
                  Description = "Enter the JWT:"
              });
 
-             c.AddSecurityRequirement(new OpenApiSecurityRequirement
+             c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
              {
-                 {
-                     new OpenApiSecurityScheme
-                     {
-                         Reference = new OpenApiReference
-                         {
-                             Type = ReferenceType.SecurityScheme,
-                             Id = "StreamWatch" }
-                     }, new List<string>() }
+                 [new OpenApiSecuritySchemeReference("StreamWatch", document)] = []
              });
          });
          

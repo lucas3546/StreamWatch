@@ -21,11 +21,11 @@ export default function SidebarDropdown({
     <div className="w-full">
       <button
         onClick={toggleMenu}
-        className="w-full text-left px-2 py-2 flex flex-row gap-2 items-center
-                   cursor-pointer hover:bg-gray-600 select-none"
+        aria-expanded={isOpen}
+        className="sidebar-link"
       >
-        <Icon icon={icon} />
-        <span className="text-xl flex-1">{label}</span>
+        <Icon icon={icon} size={20} />
+        <span className="flex-1">{label}</span>
         <span className="text-sm">{isOpen ? "▲" : "▼"}</span>
       </button>
 

@@ -42,11 +42,8 @@ export default function VideoItemCard({
   return (
     <div
       className="
-        bg-neutral-900/60 border border-neutral-800
-        rounded-xl shadow-lg overflow-hidden
-        p-3 transition-all duration-300
-        hover:scale-[1.03] hover:shadow-xl
-        backdrop-blur-sm
+        bg-neutral-900 border border-defaultbordercolor rounded-2xl overflow-hidden
+        p-2 transition-colors hover:border-accent/60
       "
     >
       <div

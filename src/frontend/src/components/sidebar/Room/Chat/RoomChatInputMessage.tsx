@@ -76,6 +76,7 @@ export default function RoomChatInputMessage({
           id: Date.now().toString(),
           userName: user?.name ?? "",
           userId: user?.nameid ?? "",
+          profilePicUrl: user?.picture,
           text: parts[2],
           fromMe: true,
           isWhisper: true,

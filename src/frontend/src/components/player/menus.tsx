@@ -1,4 +1,3 @@
-import type { ReactElement } from "react";
 
 import {
   Menu,
@@ -97,7 +96,7 @@ export interface SubmenuButtonProps {
   label: string;
   hint: string;
   disabled?: boolean;
-  icon: ReactElement;
+  icon: typeof ClosedCaptionsIcon;
 }
 
 function SubmenuButton({

@@ -7,11 +7,13 @@ import ReportModal from "../../../modals/ReportModal";
 import { IoMdFlag } from "react-icons/io";
 interface RoomChatMessageProps {
   msg: RoomChatMessageType;
+  profilePicUrl?: string;
   onSelectedMessage: (id: string, userName: string, text: string) => void;
 }
 
 export default function RoomChatMessage({
   msg,
+  profilePicUrl,
   onSelectedMessage,
 }: RoomChatMessageProps) {
   const navigate = useNavigate();
@@ -56,7 +58,7 @@ export default function RoomChatMessage({
             <div className="flex-shrink-0">
               <ProfilePic
                 userName={msg.userName}
-                fileUrl={undefined}
+                fileUrl={profilePicUrl}
                 size={25}
               />
             </div>
@@ -142,7 +144,7 @@ export default function RoomChatMessage({
             <div className="flex-shrink-0">
               <ProfilePic
                 userName={msg.userName}
-                fileUrl={undefined}
+                fileUrl={profilePicUrl}
                 size={25}
               />
             </div>

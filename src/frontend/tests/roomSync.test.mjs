@@ -1,0 +1,83 @@
+// Run from src/frontend with node tests/roomSync.test.mjs
+import assert from "node:assert/strict";
+import { after, beforeEach, test } from "node:test";
+import { EventEmitter } from "node:events";
+import { createServer } from "vite";
+
+const vite = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, ws: false, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+});
+after(() => vite.close());
+
+const { RoomHubGeneralHandlers } = await vite.ssrLoadModule("/src/signalr/RoomHubGeneralHandlers.ts");
+const { useRoomStore } = await vite.ssrLoadModule("/src/stores/roomStore.ts");
+const { playbackTime } = await vite.ssrLoadModule("/src/hooks/useVideoSync.ts");
+const room = {
+  id: "room",
+  leaderAccountId: "a",
+  videoRevision: 1,
+  playbackVersion: 3,
+  currentVideoTime: 42,
+  lastLeaderUpdateTime: 1000,
+  isPaused: false,
+  playlistVideoItems: [{ id: "one" }],
+};
+const state = useRoomStore.getState;
+let hub;
+let handlers;
+beforeEach(() => {
+  globalThis.document = { title: "" };
+  state().reset();
+  hub = new EventEmitter();
+  hub.connectionId = "first";
+  handlers = new RoomHubGeneralHandlers(hub, "b", room.id);
+  handlers.registerAll();
+  hub.emit("RoomJoined", room, [{ userId: "a" }, { userId: "b" }]);
+});
+
+test("only playing videos advance with elapsed server time", () => {
+  assert.equal(playbackTime(room, 1450), 42.45);
+  assert.equal(playbackTime(room, 900), 42);
+  assert.equal(playbackTime({ ...room, isPaused: true }, 2000), 42);
+});
+
+test("metadata and leader changes preserve the player and position", () => {
+  const key = state().playerKey;
+  hub.emit("RoomUpdated", { title: "Updated" });
+  hub.emit("RoomVideoStateUpdated", { id: room.id, playbackVersion: 4, videoRevision: 1, leaderAccountId: "b" });
+  assert.equal(state().playerKey, key);
+  assert.equal(state().room.currentVideoTime, 42);
+  assert.equal(state().room.title, "Updated");
+  assert.equal(state().isLeader, true);
+  assert.equal(state().room.leaderAccountId, "b");
+});
+
+test("a new source resets playback even when its playlist entry has not arrived", () => {
+  const key = state().playerKey;
+  hub.emit("RoomVideoStateUpdated", {
+    ...room, playbackVersion: 5, videoRevision: 2, playlistItemId: "two",
+    videoUrl: "two.webm", currentVideoTime: 0, isPaused: true,
+  });
+  hub.emit("RoomVideoStateUpdated", room);
+  hub.emit("RoomVideoStateUpdated", { ...room, id: "other", playbackVersion: 6 });
+  assert.notEqual(state().playerKey, key);
+  assert.equal(state().room.videoUrl, "two.webm");
+  assert.equal(state().room.currentVideoTime, 0);
+  assert.equal(state().room.isPaused, true);
+});
+
+test("rejoining replaces participants and playlist, and unregister removes only owned listeners", () => {
+  const unrelated = () => {};
+  hub.on("RoomVideoStateUpdated", unrelated);
+  handlers.unregisterAll();
+  assert.deepEqual(hub.listeners("RoomVideoStateUpdated"), [unrelated]);
+  assert.equal(hub.listenerCount("RoomJoined"), 0);
+  handlers.registerAll();
+  hub.connectionId = "second";
+  hub.emit("RoomJoined", { ...room, playlistVideoItems: [] }, [{ userId: "b" }]);
+  assert.deepEqual(state().roomUsers, [{ userId: "b" }]);
+  assert.deepEqual(state().playlistItems, []);
+  assert.equal(state().playerKey, "second:1");
+});

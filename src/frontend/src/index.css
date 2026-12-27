@@ -1,10 +1,24 @@
 @import "tailwindcss";
 @import "@vidstack/react/player/styles/base.css";
 
+@import "@fontsource-variable/manrope/index.css";
+
 @theme {
-    --color-semibackground: rgb(26, 26, 31);
-    --color-basecolor: rgb(12, 12, 18);
-    --color-defaultbordercolor: rgb(60, 60, 60);
+    --color-basecolor: #060809;
+    --color-semibackground: #101416;
+    --color-defaultbordercolor: #242b2d;
+    --color-neutral-950: var(--color-basecolor);
+    --color-neutral-900: var(--color-semibackground);
+    --color-neutral-800: #191f22;
+    --color-neutral-700: #2c3538;
+    --color-neutral-600: #444f53;
+    --color-neutral-500: #859396;
+    --color-neutral-400: #aab7ba;
+    --color-neutral-300: #ced7d9;
+    --color-neutral-200: #e3eaeb;
+    --color-accent: #ff4093;
+    --color-primary: #c50961;
+    --color-primary-hover: #d7106b;
 
     @keyframes marquee {
         0% {
@@ -20,22 +34,52 @@
 
 
 
-:root {
-    font-family: monospace, system-ui, Avenir, Helvetica, Arial, sans-serif;
-    line-height: 1.5;
-    font-weight: 400;
+@layer base {
+    :root {
+        color-scheme: dark;
+        @apply bg-basecolor text-neutral-100 font-sans antialiased accent-accent;
+        scrollbar-color: var(--color-neutral-600) transparent;
+    }
 
-    color-scheme: light dark;
-    color: rgba(255, 255, 255, 0.87);
-    background-color: rgb(12, 12, 18);
-    background-image: url("../public/spacebackground.png");
-    background-repeat: no-repeat;
-    background-size: cover;
-    background-position: center;
-    font-synthesis: none;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    body {
+        min-height: 100dvh;
+    }
+
+    h1, h2, h3 {
+        @apply font-semibold tracking-tight;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-accent;
+    }
+
+    ::selection {
+        @apply bg-primary text-white;
+    }
+}
+
+@layer components {
+    .wordmark {
+        font-family: "Manrope Variable", sans-serif;
+        @apply font-extrabold tracking-[-0.045em] text-white;
+    }
+
+    .current-page {
+        @apply text-accent font-mono text-xs sm:text-sm;
+        text-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent);
+    }
+
+    .primary-action {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2
+            text-sm font-semibold text-white transition-colors cursor-pointer
+            hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed;
+    }
+
+    .sidebar-link {
+        @apply mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl px-3 py-2.5
+            text-left text-sm font-medium text-neutral-300 cursor-pointer select-none
+            transition-colors hover:bg-neutral-800 hover:text-white;
+    }
 }
 
 

@@ -9,10 +9,10 @@ public interface IRoomService
 {
     Task<Result<CreateRoomResponse>> CreateRoomAsync(CreateRoomRequest request);
     Task<Result> UpdateRoomAsync(UpdateRoomRequest request);
-    Task<Result> UpdateVideoStateAsync(UpdateVideoStateRequest request);
+    Task<Result<RoomCache>> UpdateVideoStateAsync(UpdateVideoStateRequest request);
     Task<Result<PlaylistVideoItem>> AddVideoToPlaylist(AddVideoToPlaylistRequest request);
     Task<PaginatedList<GetPagedRoomItemResponse>> GetPagedRooms(GetPagedRoomsRequest request);
-    Task<Result> ChangeVideoFromPlaylistItemAsync(ChangeVideoFromPlaylistItemRequest request);
+    Task<Result<RoomCache>> ChangeVideoFromPlaylistItemAsync(ChangeVideoFromPlaylistItemRequest request);
     Task<RoomCache> ChangeRoomLeader(string userId, RoomCache room);
     Task<RoomCache> IncrementUserCount(RoomCache room);
     Task<RoomCache> DecreaseUserCount(RoomCache room);

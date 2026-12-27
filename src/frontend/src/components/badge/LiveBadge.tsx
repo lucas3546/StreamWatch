@@ -1,8 +1,22 @@
+import { useSignalR } from "../../hooks/useSignalR";
+import { roomRealtimeService } from "../../services/roomRealtimeService";
 import { useRoomStore } from "../../stores/roomStore";
 
 export default function LiveBadge() {
   const liveStatus = useRoomStore((state) => state.liveButtonAlive);
   const setLiveButtonStatus = useRoomStore((state) => state.setLiveButton);
+
+  const { connection } = useSignalR();
+  const sync = async () => {
+    const { room, joined } = useRoomStore.getState();
+    if (!room || !joined || !connection) return;
+    setLiveButtonStatus("sync");
+    try {
+      await roomRealtimeService(connection).requestTimestampToOwner(room.id);
+    } catch (error) {
+      console.warn("Sync failed", error);
+    }
+  };
 
   const styles = {
     live: {
@@ -15,16 +29,11 @@ export default function LiveBadge() {
       dot: "bg-yellow-400 animate-ping",
       label: "Syncing",
     },
-    offline: {
-      container: "bg-gray-700/20 text-gray-400 border-gray-500/30",
-      dot: "bg-gray-500",
-      label: "Offline",
-    },
   }[liveStatus];
 
   return (
     <div
-      onClick={() => setLiveButtonStatus("sync")}
+      onClick={sync}
       className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium
         backdrop-blur-sm select-none border cursor-pointer ${styles.container}`}
     >

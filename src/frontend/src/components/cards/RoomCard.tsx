@@ -1,10 +1,21 @@
 import { AiFillYoutube } from "react-icons/ai";
 import Icon from "../icon/Icon";
-import { BsPlayFill } from "react-icons/bs";
 import { BiSolidUser } from "react-icons/bi";
 import { Link } from "react-router";
 import ReportModal from "../modals/ReportModal";
 import { IoFlagOutline } from "react-icons/io5";
+
+const categoryColors: Record<string, string> = {
+  movies: "bg-violet-950",
+  series: "bg-orange-900",
+  music: "bg-rose-800",
+  anime: "bg-pink-900",
+  videos: "bg-red-950",
+  sports: "bg-emerald-800",
+  nsfw: "bg-fuchsia-900",
+  podcasts: "bg-neutral-950",
+  nothing: "bg-black",
+};
 
 interface RoomCardProps {
   roomId: string;
@@ -22,81 +33,52 @@ export default function RoomCard({
   category,
   connectedUsers,
   provider,
-  isPublic
+  isPublic,
 }: RoomCardProps) {
-  let categoryColor;
-  switch (category.toLowerCase()) {
-    case "music":
-      categoryColor = "bg-rose-800";
-      break;
-    case "movies":
-      categoryColor = "bg-violet-950/70";
-      break;
-    case "series":
-      categoryColor = "bg-orange-900";
-      break;
-    case "anime":
-      categoryColor = "bg-pink-900";
-      break;
-    case "podcasts":
-      categoryColor = "bg-neutral-950";
-      break;
-    case "videos":
-      categoryColor = "bg-red-950";
-      break;
-    case "nothing":
-      categoryColor = "bg-black";
-      break;
-  }
-
-  let providerLabel;
-  let providerIcon;
-  switch (provider?.toLowerCase() ?? "") {
-    case "youtube":
-      providerLabel = "YouTube";
-      providerIcon = AiFillYoutube;
-      break;
-    case "local":
-      providerLabel = "StreamWatch";
-      providerIcon = BsPlayFill;
-      break;
-    case "tokyvideo":
-      providerLabel = "TokyVideo";
-      providerIcon = BsPlayFill;
-      break;
-    default:
-      providerLabel = "Unknown";
-      providerIcon = BsPlayFill;
-  }
+  const categoryColor = categoryColors[category.toLowerCase()] ?? "bg-accent text-neutral-950";
+  const isYouTube = provider?.toLowerCase() === "youtube";
+  const providerName = isYouTube ? "YouTube" : "StreamWatch";
 
   return (
     <div
-      className="relative group bg-neutral-900 border border-neutral-700 rounded-xl shadow-lg ring-1 ring-white/10
-                 hover:ring-white/20 overflow-hidden transition-all duration-300
-                 hover:-translate-y-1 hover:shadow-white/20"
+      className="group relative min-w-0 overflow-hidden rounded-lg border border-defaultbordercolor bg-neutral-900
+                 shadow-[0_4px_20px_-5px] shadow-accent/30 transition-[box-shadow,border-color] duration-300
+                 hover:border-accent/60 hover:shadow-accent/55 focus-within:border-accent focus-within:shadow-accent/55"
     >
-      <div className="absolute top-2 left-2 right-2 flex justify-between items-center z-30">
-        <span
-          className={`
-            backdrop-blur-sm ${categoryColor}
-            text-white text-[11px] px-2 py-0.5 rounded-md shadow-md
-          `}
-        >
-          /{category.toLowerCase()}/
-        </span>
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
+        <div className="inline-flex min-w-0 items-center overflow-hidden rounded-full text-[11px] font-bold text-white shadow-md">
+          <span className={`truncate px-2 leading-6 tracking-wide ${categoryColor}`}>
+            {category.toUpperCase()}
+          </span>
+          <span
+            role="img"
+            aria-label={providerName}
+            title={providerName}
+            className={`grid h-6 w-7 shrink-0 place-items-center text-sm font-extrabold ${
+              isYouTube ? "bg-[#ff0000]" : "bg-neutral-800"
+            }`}
+          >
+            {isYouTube ? <Icon icon={AiFillYoutube} size={17} /> : "S"}
+          </span>
+          <span className="flex h-6 shrink-0 items-center gap-1 bg-black px-2 tabular-nums">
+            <Icon icon={BiSolidUser} size={13} />
+            {connectedUsers}
+          </span>
+        </div>
 
-        <div className="pointer-events-auto">
+        <div className="pointer-events-auto shrink-0 self-start">
           <ReportModal
             reportTargetId={roomId}
             reportType="Room"
             openButtonClassname="
-              cursor-pointer bg-black/60 backdrop-blur-sm text-white text-[11px]
-              px-2 py-0.5 rounded-md shadow-md flex items-center gap-1 h-6
-              hover:bg-neutral-800 hover:scale-105 transition
+              grid size-8 cursor-pointer place-items-center rounded-lg bg-black/70 shadow-md backdrop-blur-sm
+              opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100
+              transition duration-200 hover:scale-105 hover:bg-neutral-800
             "
             openButtonContent={
               <span className="text-red-500">
-                <Icon icon={IoFlagOutline} size={12} />
+                <Icon icon={IoFlagOutline} size={18} />
+                <span className="sr-only">Report room</span>
               </span>
             }
           />
@@ -104,39 +86,32 @@ export default function RoomCard({
       </div>
 
       <Link to={`/room/${roomId}`} className="block pointer-events-auto">
-        <div className="relative w-full aspect-video overflow-hidden">
+        <div className="relative flex w-full aspect-[4/3] items-center justify-center overflow-hidden">
           <img
-            src={thumbnailUrl}
+            src={thumbnailUrl || "/nopreview.jpg"}
             alt={title}
-            onError={(e) => (e.currentTarget.src = "/nopreview.jpg")}
-            className="w-full h-full object-cover rounded-t-xl transition-transform duration-300
+            onError={(e) => {
+              if (e.currentTarget.getAttribute("src") !== "/nopreview.jpg") {
+                e.currentTarget.src = "/nopreview.jpg";
+              }
+            }}
+            className="max-w-[90%] max-h-full object-contain transition-transform duration-300
                        group-hover:scale-105"
           />
-
-          <div className="absolute bottom-2 left-2 right-2 flex justify-between items-center text-white">
-            <span className="bg-black/60 backdrop-blur-sm text-[11px] px-2 py-0.5 rounded-md shadow-md flex items-center gap-1">
-              <Icon icon={BiSolidUser} size={14} /> {connectedUsers}
-            </span>
-
-            <span className="bg-black/60 backdrop-blur-sm text-[11px] px-2 py-0.5 rounded-md shadow-md flex items-center gap-1">
-              <Icon icon={providerIcon} size={16} /> {providerLabel}
-            </span>
-          </div>
-        </div>
-
-        <div className="p-3">
-          <p className="font-semibold text-sm transition-colors truncate">
-            {!isPublic && (
-              <span className="text-red-500 text-xs px-1 mr-1 rounded-full
-                              border-1 border-red-500
-                              animate-pulse">
-                PRIVATE
-              </span>
-            )}
-            <span className="text-gray-100 group-hover:text-white">
+          <div className="absolute inset-x-0 bottom-0 px-3 py-2.5">
+            <p
+              title={title}
+              className="line-clamp-2 text-xl font-extrabold leading-6 text-white [overflow-wrap:anywhere]
+                         [text-shadow:0_2px_20px_#000,0_1px_4px_#000,2px_0_2px_#000,-2px_0_2px_#000,0_2px_2px_#000,0_-2px_2px_#000]"
+            >
+              {!isPublic && (
+                <span className="mr-1 animate-pulse rounded-full border border-red-500 px-1 text-xs text-red-400">
+                  PRIVATE
+                </span>
+              )}
               {title}
-            </span>
-          </p>
+            </p>
+          </div>
         </div>
       </Link>
     </div>

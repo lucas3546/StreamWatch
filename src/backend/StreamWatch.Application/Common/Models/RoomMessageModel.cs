@@ -13,11 +13,13 @@ public record RoomMessageModel
         string? image = null,
         string? userId = null,
         string? replyToMessageId = null,
-        bool isWhisper = false)
+        bool isWhisper = false,
+        string? profilePicUrl = null)
     {
         Id = Guid.NewGuid().ToString();
         UserId = userId;
         UserName = userName;
+        ProfilePicUrl = profilePicUrl;
         IsNotification = isNotification;
         Text = text;
         CountryCode = countryCode;
@@ -29,6 +31,7 @@ public record RoomMessageModel
     }
     public string Id {get; init;}
     public string? UserName {get; init; }
+    public string? ProfilePicUrl { get; init; }
     public string? CountryCode {get; init; }
     public string? CountryName {get; init; }
     public string Text {get; init;}

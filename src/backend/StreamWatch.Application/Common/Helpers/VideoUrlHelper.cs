@@ -1,103 +1,82 @@
-namespace StreamWatch.Application.Common.Helpers;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.RegularExpressions;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Web;
+
+namespace StreamWatch.Application.Common.Helpers;
 
 public static class VideoUrlHelper
 {
-    private static readonly HttpClient _http = new HttpClient();
-    private static readonly Dictionary<string, Regex> Platforms = new()
-    {
-        { "YouTube", new Regex(@"(youtube\.com|youtu\.be)", RegexOptions.IgnoreCase | RegexOptions.Compiled) },
-        { "Vimeo",   new Regex(@"vimeo\.com", RegexOptions.IgnoreCase | RegexOptions.Compiled) },
-        { "Twitch",  new Regex(@"twitch\.tv", RegexOptions.IgnoreCase | RegexOptions.Compiled) }
-    };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(4) };
 
+    public record YouTubeVideo(string Url, string Title, string ThumbnailUrl);
 
-    public static string? GetPlatform(string url)
+    public static string? GetVideoId(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
+        url = url.Trim();
+        if (!url.Contains("://")) url = "https://" + url;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https")) return null;
 
-        foreach (var kv in Platforms)
+        var path = uri.AbsolutePath.Trim('/').Split('/');
+        var id = uri.Host switch
         {
-            if (kv.Value.IsMatch(url))
-                return kv.Key;
-        }
-
-        return null;
-    }
-
-
-    public static string? GetVideoId(string url)
-    {
-        if (string.IsNullOrWhiteSpace(url)) return null;
-
-        var platform = GetPlatform(url);
-        if (platform == null) return null;
-
-        return platform switch
-        {
-            "YouTube" => ExtractYouTubeId(url),
+            "youtu.be" or "www.youtu.be" when path.Length == 1 => path[0],
+            "youtube.com" or "www.youtube.com" or "m.youtube.com" or "music.youtube.com" => path switch
+            {
+                ["watch"] => HttpUtility.ParseQueryString(uri.Query)["v"],
+                ["shorts" or "embed" or "live", var videoId] => videoId,
+                _ => null
+            },
+            "www.youtube-nocookie.com" or "youtube-nocookie.com" when path is ["embed", _] => path[1],
             _ => null
         };
+
+        return id != null && Regex.IsMatch(id, @"\A[A-Za-z0-9_-]{11}\z") ? id : null;
     }
 
-    public static async Task<string?> GetVideoTitleAsync(string url)
+    public static async Task<YouTubeVideo?> GetYouTubeVideoAsync(string? url)
     {
-        var html = await _http.GetStringAsync(url);
+        var id = GetVideoId(url);
+        if (id == null) return null;
 
-        var match = Regex.Match(html, @"<title>(.*?)</title>", RegexOptions.Singleline);
-        if (match.Success)
-        {
-            var rawTitle = match.Groups[1].Value;
-            return rawTitle.Replace(" - YouTube", "").Trim();
-        }
-
-        return null;
+        var watchUrl = $"https://www.youtube.com/watch?v={id}";
+        var title = await GetTitleAsync(watchUrl);
+        return new YouTubeVideo(watchUrl, title ?? $"YouTube · {id}",
+            $"https://img.youtube.com/vi/{id}/hqdefault.jpg");
     }
 
-    public static string? GetThumbnailUrl(string url)
-    {
-        var platform = GetPlatform(url);
-        if (platform == null) return null;
-
-        var videoId = GetVideoId(url);
-        if (string.IsNullOrEmpty(videoId)) return null;
-
-        return platform switch
-        {
-            "YouTube" => $"https://img.youtube.com/vi/{videoId}/hqdefault.jpg",
-            _ => null
-        };
-    }
-
-    public static bool IsSupported(string url) => GetPlatform(url) != null;
-    
-    private static string? ExtractYouTubeId(string url)
+    private static async Task<string?> GetTitleAsync(string watchUrl)
     {
         try
         {
-            var uri = new Uri(url);
-
-            // Caso: youtube.com/watch?v=VIDEOID
-            var query = HttpUtility.ParseQueryString(uri.Query);
-            if (query.AllKeys.Contains("v"))
-                return query["v"];
-
-            // Caso: youtu.be/VIDEOID
-            var shortMatch = Regex.Match(url, @"youtu\.be\/([a-zA-Z0-9_-]{11})");
-            if (shortMatch.Success)
-                return shortMatch.Groups[1].Value;
-            
+            var endpoint = $"https://www.youtube.com/oembed?format=json&url={Uri.EscapeDataString(watchUrl)}";
+            var data = await Http.GetFromJsonAsync<JsonElement>(endpoint);
+            if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("title", out var title)
+                && title.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(title.GetString()))
+                return title.GetString()!.Trim();
         }
-        catch
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            return null;
+            // Some videos do not expose oEmbed metadata. Try the canonical watch page.
         }
 
+        try
+        {
+            var html = await Http.GetStringAsync(watchUrl);
+            var match = Regex.Match(html, @"<title>([^<]+) - YouTube</title>", RegexOptions.IgnoreCase);
+            if (match.Success)
+            {
+                var title = WebUtility.HtmlDecode(match.Groups[1].Value).Trim();
+                if (title.Length > 0) return title;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            // A temporary metadata failure should not prevent adding the video.
+        }
         return null;
     }
-
 }

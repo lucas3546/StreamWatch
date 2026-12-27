@@ -11,6 +11,9 @@ public class RoomCache
     [RedisIdField]
     [Indexed]
     public Ulid Id { get; set; }
+    public string? PlaylistItemId { get; set; }
+    public long PlaybackVersion { get; set; }
+    public long VideoRevision { get; set; }
     [Indexed]
     public string Title { get; set; }
     [Indexed]

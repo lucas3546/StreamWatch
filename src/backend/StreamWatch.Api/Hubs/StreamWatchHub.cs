@@ -1,13 +1,8 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using StreamWatch.Api.Infraestructure;
-using StreamWatch.Api.Infraestructure.Models;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Models;
 using StreamWatch.Application.Requests;
-using StreamWatch.Application.Responses;
 using StreamWatch.Core.Cache;
 using StreamWatch.Core.Constants;
 using StreamWatch.Core.Enums;
@@ -16,33 +11,38 @@ namespace StreamWatch.Api.Hubs;
 
 public class StreamWatchHub : Hub
 {
+    private const string JoinedRoom = "JoinedRoom";
+    private readonly IRoomRepository _rooms;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUserSessionService _userSessionService;
     private readonly IRoomService _roomService;
-    
 
-    public StreamWatchHub(IUserSessionService userSessionService, IRoomService roomService, ICurrentUserService currentUserService)
+
+    public StreamWatchHub(IUserSessionService userSessionService, IRoomService roomService, ICurrentUserService currentUserService, IRoomRepository rooms)
     {
+        _rooms = rooms;
         _userSessionService = userSessionService;
         _roomService = roomService;
         _currentUserService = currentUserService;
     }
 
-    public override Task OnConnectedAsync()
+    public override async Task OnConnectedAsync()
     {
         var role = _currentUserService.Role;
-        if(role == Roles.Mod || role == Roles.Admin)
+        if (role == Roles.Mod || role == Roles.Admin)
         {
-            Groups.AddToGroupAsync(Context.ConnectionId, "Moderation");
+            await Groups.AddToGroupAsync(Context.ConnectionId, "Moderation");
         }
 
-        return base.OnConnectedAsync();
+        await base.OnConnectedAsync();
     }
-        
+
     public async Task JoinRoomCreatedCategoryGroup(string category)
     {
         if (!Enum.TryParse<RoomCategory>(category, ignoreCase: true, out var parsed))
+        {
             throw new HubException("Invalid category");
+        }
 
         var normalized = parsed.ToString();
 
@@ -52,186 +52,199 @@ public class StreamWatchHub : Hub
     public async Task LeaveRoomCreatedCategoryGroup(string category)
     {
         if (!Enum.TryParse<RoomCategory>(category, ignoreCase: true, out var parsed))
+        {
             throw new HubException("Invalid category");
+        }
 
         var normalized = parsed.ToString();
 
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"RoomCreated:{normalized}");
     }
-        
+
     [Authorize]
-    public async Task<RoomCache> ConnectToRoom(string roomId)
+    public long ServerTime() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    [Authorize]
+    public async Task ConnectToRoom(string roomId, string? previousConnectionId)
     {
-        var currentUser = GetCurrentUser();
-
-        if(!Ulid.TryParse(roomId, out _)) throw new HubException("Invalid roomId");
-
-        var room = await _roomService.GetRoomByIdAsync(roomId);
-
-        if (room is null) throw new HubException("Room not found");
-
-        //Get if user has a current session in the room
-        var session = await _userSessionService.GetUserSessionInRoomAsync(roomId, currentUser.Id);
-
-        if (session is not null) throw new HubException("USER_ALREADY_IN_ROOM");
-
-        //Create user session
-        var result = await _userSessionService.CreateSessionAsync(new CreateSessionRequest(currentUser.UserName, currentUser.Id, currentUser.ProfilePic, roomId, currentUser.ConnectionId));
-
-        if(!result.IsSuccess) throw new HubException(result.Error?.Message);
-
-        await Groups.AddToGroupAsync(currentUser.ConnectionId, roomId);
-
-        await Clients.Group(roomId).SendAsync("ReceiveMessage", new RoomMessageModel(isNotification: true, $"{currentUser.UserName} has join to the room"));
-
-        await Clients.Group(roomId).SendAsync("NewUserJoined", new BasicUserRoomModel(currentUser.Id, currentUser.UserName, currentUser.ProfilePic));
-        //Make current user leader 
-        if(room.CreatedByAccountId == currentUser.Id || room.UsersCount == 0)
+        if (!Ulid.TryParse(roomId, out _))
         {
-            room = await _roomService.ChangeRoomLeader(currentUser.Id, room);
-
-            await Clients.Group(roomId).SendAsync("NewLeader", currentUser.Id);
+            throw new HubException("Invalid roomId");
         }
 
-        room = await _roomService.IncrementUserCount(room);
-
-        //Request to leader to send the actual video state.
-        var leaderSession = await _userSessionService.GetUserSessionInRoomAsync(room.LeaderAccountId, room.Id.ToString());
-
-        if(leaderSession != null)
+        if (Context.Items.TryGetValue(JoinedRoom, out var joined) && !Equals(joined, roomId))
         {
-            await Clients.User(leaderSession.ConnectionId).SendAsync("RefreshVideoState");
+            throw new HubException("Already connected to another room");
         }
 
-        //Return the current room state
-        return room;
+        var userId = Context.UserIdentifier ?? throw new HubException("Missing account");
+        var name = _currentUserService.Name ?? throw new HubException("Missing username");
+        var connectionId = Context.ConnectionId;
+        await using var lease = await _rooms.LockAsync(roomId, Context.ConnectionAborted);
+        var room = await _roomService.GetRoomByIdAsync(roomId) ?? throw new HubException("Room not found");
+        var session = await _userSessionService.GetUserSessionInRoomAsync(roomId, userId);
+        if (session != null && session.ConnectionId != connectionId && session.ConnectionId != previousConnectionId)
+        {
+            throw new HubException("USER_ALREADY_IN_ROOM");
+        }
+
+        if (session == null || session.ConnectionId != connectionId)
+        {
+            if (session != null)
+            {
+                // A reconnect may arrive before the old transport times out.
+                await Groups.RemoveFromGroupAsync(session.ConnectionId, roomId);
+                await _userSessionService.RemoveSessionAsync(session.ConnectionId);
+            }
+
+            var result = await _userSessionService.CreateSessionAsync(new CreateSessionRequest(
+                name, userId, _currentUserService.ProfilePicUrl, roomId, connectionId));
+            if (!result.IsSuccess)
+            {
+                throw new HubException(result.Error?.Message);
+            }
+
+            if (session == null)
+            {
+                if (room.CreatedByAccountId == userId || room.UsersCount == 0)
+                {
+                    await _roomService.ChangeRoomLeader(userId, room);
+                    await BroadcastPlayback(room);
+                }
+                await _roomService.IncrementUserCount(room);
+                await Clients.Group(roomId).SendAsync("ReceiveMessage", new RoomMessageModel(true, $"{name} has joined the room"));
+                await Clients.Group(roomId).SendAsync("NewUserJoined", new BasicUserRoomModel(userId, name, _currentUserService.ProfilePicUrl));
+            }
+        }
+
+        Context.Items[JoinedRoom] = roomId;
+        await Groups.AddToGroupAsync(connectionId, roomId);
+        var users = await _userSessionService.GetUsersFromRoomAsync(roomId);
+
+        await Clients.Caller.SendAsync("RoomJoined", room,
+            users.Select(x => new BasicUserRoomModel(x.UserId, x.UserName, x.ProfilePicName)).ToArray());
     }
 
     [Authorize]
     public async Task ChangeVideoRoomFromPlaylistItem(ChangeVideoFromPlaylistItemRequest request)
     {
         request.ValidateModel();
-
+        await using var lease = await _rooms.LockAsync(request.RoomId, Context.ConnectionAborted);
+        await RequireSession(request.RoomId);
         var result = await _roomService.ChangeVideoFromPlaylistItemAsync(request);
-
         if (!result.IsSuccess)
         {
             throw new HubException(result.Error?.Message);
         }
-        
-        await Clients.Group(request.RoomId).SendAsync("OnVideoChangedFromPlaylistItem", request.PlaylistItemId);
-    }
 
+        await BroadcastPlayback(result.Data!);
+    }
 
     [Authorize]
     public async Task RequestCurrentTimestampToOwner(string roomId)
     {
-        if(!Ulid.TryParse(roomId, out _)) throw new HubException("Invalid roomId");
+        if (!Ulid.TryParse(roomId, out _))
+        {
+            throw new HubException("Invalid roomId");
+        }
 
-        var room = await _roomService.GetRoomByIdAsync(roomId);
+        await RequireSession(roomId);
+        var room = await _roomService.GetRoomByIdAsync(roomId) ?? throw new HubException("Room not found");
+        var leader = await _userSessionService.GetUserSessionInRoomAsync(roomId, room.LeaderAccountId);
+        if (leader == null)
+        {
+            throw new HubException("Leader not connected");
+        }
 
-        if(room is null) throw new HubException("NO_ROOM_FOUND");
-
-        await Clients.User(room.LeaderAccountId).SendAsync("RefreshVideoState");
+        await Clients.Client(leader.ConnectionId).SendAsync("RefreshVideoState", roomId);
     }
-
 
     [Authorize]
     public async Task UpdateVideoState(UpdateVideoStateRequest request)
     {
         request.ValidateModel();
-
+        await using var lease = await _rooms.LockAsync(request.RoomId, Context.ConnectionAborted);
+        await RequireSession(request.RoomId);
         var result = await _roomService.UpdateVideoStateAsync(request);
-
-        if (!result.IsSuccess) throw new HubException("Error while updating video state");
-
-        await Clients.Group(request.RoomId).SendAsync("RoomVideoStateUpdated",request.CurrentTimestamp,request.SentAt,request.IsPaused);
-    }
-
-    [Authorize]
-    public async Task<IEnumerable<BasicUserRoomModel>> GetUsersFromRoom(string roomId)
-    {
-        if(!Ulid.TryParse(roomId, out _)) throw new HubException("Invalid roomId");
-
-        var sessions = await _userSessionService.GetUsersFromRoomAsync(roomId);
-
-        return sessions.Select(x => new BasicUserRoomModel(x.UserId, x.UserName, x.ProfilePicName));;
-    }
-
-    public override async Task OnDisconnectedAsync(Exception exception)
-    {
-        var connectionId = GetConnectionId();
-
-        var session = await _userSessionService.GetUserSessionAsync(connectionId);
-
-        if (session != null)
+        if (!result.IsSuccess)
         {
-            await _userSessionService.RemoveSessionAsync(connectionId);    
+            throw new HubException(result.Error?.Message);
+        }
 
-            await Clients.Group(session.RoomId).SendAsync("ReceiveMessage", new RoomMessageModel(isNotification: true, $"{session.UserName} has left the the room"));
+        await BroadcastPlayback(result.Data!);
+    }
 
-            await Clients.Group(session.RoomId).SendAsync("UserLeftRoom", session.UserId);
+    private async Task RequireSession(string roomId)
+    {
+        var session = await _userSessionService.GetUserSessionAsync(Context.ConnectionId);
+        if (session?.RoomId != roomId)
+        {
+            throw new HubException("Not connected to this room");
+        }
+    }
 
+    private Task BroadcastPlayback(RoomCache room) =>
+        Clients.Group(room.Id.ToString()).SendAsync("RoomVideoStateUpdated", new
+        {
+            room.Id,
+            room.LeaderAccountId,
+            room.PlaylistItemId,
+            room.PlaybackVersion,
+            room.VideoRevision,
+            room.VideoUrl,
+            room.VideoProvider,
+            room.ThumbnailUrl,
+            room.CurrentVideoTime,
+            room.LastLeaderUpdateTime,
+            room.IsPaused
+        });
 
-            var room = await _roomService.GetRoomByIdAsync(session.RoomId);
-
-            if(room is null) return;
-
-            await _roomService.DecreaseUserCount(room);
-
-            if(session.UserId == room.LeaderAccountId)
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        try
+        {
+            var session = await _userSessionService.GetUserSessionAsync(Context.ConnectionId);
+            if (session == null)
             {
-                var oldestUser = await _userSessionService.GetOldestUserSessionFromRoomAsync(session.RoomId);
-                
-                if(oldestUser is null) return;
-
-                await _roomService.ChangeRoomLeader(oldestUser.UserId, room);
-
-                await Clients.Group(session.RoomId).SendAsync("NewLeader", oldestUser.UserId);
-
-                await Clients.Group(session.RoomId).SendAsync("ReceiveMessage", new RoomMessageModel(isNotification: true, $"{oldestUser.UserName} is the new leader"));
-
+                return;
             }
 
+            var roomId = session.RoomId;
+            await using var lease = await _rooms.LockAsync(roomId);
+            var removed = await _userSessionService.RemoveSessionAsync(Context.ConnectionId);
+            if (!removed.IsSuccess)
+            {
+                return;
+            }
+
+            var room = await _roomService.GetRoomByIdAsync(roomId);
+            if (room == null)
+            {
+                return;
+            }
+
+            await _roomService.DecreaseUserCount(room);
+            await Clients.Group(roomId).SendAsync("UserLeftRoom", session.UserId);
+            await Clients.Group(roomId).SendAsync("ReceiveMessage", new RoomMessageModel(true, $"{session.UserName} has left the room"));
+
+            if (session.UserId != room.LeaderAccountId)
+            {
+                return;
+            }
+
+            var oldest = await _userSessionService.GetOldestUserSessionFromRoomAsync(roomId);
+            if (oldest == null)
+            {
+                return;
+            }
+
+            await _roomService.ChangeRoomLeader(oldest.UserId, room);
+            await BroadcastPlayback(room);
+            await Clients.Group(roomId).SendAsync("ReceiveMessage", new RoomMessageModel(true, $"{oldest.UserName} is the new leader"));
         }
-        
-
-        await base.OnDisconnectedAsync(exception);
-    }
-
-
-    private HubUserContext GetCurrentUser()
-    {
-        return new HubUserContext(
-            GetUserId(),
-            GetUsername(),
-            GetProfilePic(),
-            Context.ConnectionId
-        );
-    }
-
-    private string GetConnectionId()
-    {
-        return Context.ConnectionId;
-    }
-
-    private string? GetUserId()
-    {
-        return Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-    }
-
-    private string? GetUsername()
-    {
-        return Context.User?.FindFirst(JwtRegisteredClaimNames.Name)?.Value;
-    }
-
-    private string? GetRole()
-    {
-        return Context?.User?.FindFirst(ClaimTypes.Role)?.Value;
-    }
-
-    private string? GetProfilePic()
-    {
-        return Context.User?.FindFirst(JwtRegisteredClaimNames.Picture)?.Value;
+        finally
+        {
+            await base.OnDisconnectedAsync(exception);
+        }
     }
 }

@@ -18,7 +18,7 @@ export default function SidebarItemLink({
   thumbnailUrl,
   userName,
   label,
-  iconSize = 24,
+  iconSize = 20,
   href,
 }: SidebarItemLinkProps) {
   const navigate = useNavigate();
@@ -38,9 +38,8 @@ export default function SidebarItemLink({
   return (
     <button
       onClick={onClickLink}
-      className={`w-full text-left px-2 py-2 flex flex-row gap-2 items-center cursor-pointer select-none
-              hover:bg-gray-600
-              ${isActive ? "bg-neutral-800" : ""}`}
+      aria-current={isActive ? "page" : undefined}
+      className={`sidebar-link ${isActive ? "bg-primary/20 text-accent hover:bg-primary/25" : ""}`}
     >
       {thumbnailUrl || userName ? (
         <ProfilePic
@@ -52,7 +51,7 @@ export default function SidebarItemLink({
         <Icon icon={icon} size={iconSize} />
       )}
 
-      <span className="text-xl">{label}</span>
+      <span className="truncate">{label}</span>
     </button>
   );
 }

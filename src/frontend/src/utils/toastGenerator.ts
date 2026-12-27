@@ -1,7 +1,6 @@
 import { toast } from "react-toastify";
 import type { ProblemDetails } from "../components/types/ProblemDetails";
 import type { ZodError } from "zod";
-import { z } from "zod";
 
 export async function generatePromiseToast<T>(
   executable: Promise<T>,

@@ -1,3 +1,4 @@
+import { getVideoSource } from "../../../utils/videoSource";
 import { useState } from "react";
 import MediaSelector from "../../media/MediaSelector";
 import { type AddVideoToPlaylistType } from "../../../services/roomRealtimeService";
@@ -30,9 +31,7 @@ export default function AddToPlaylist() {
 
     const request: AddVideoToPlaylistType = {
       roomId: room?.id ?? "",
-      provider: provider,
-      videoUrl: youtubeUrl,
-      mediaId: media,
+      ...getVideoSource(provider, youtubeUrl, media),
     };
 
     try {
@@ -88,7 +87,10 @@ export default function AddToPlaylist() {
         <label className="w-full">Provider</label>
         <select
           value={provider}
-          onChange={(e) => setProvider(e.target.value)}
+          onChange={(e) => {
+            setProvider(e.target.value);
+            setFieldErrors(null);
+          }}
           className="border border-white rounded-md w-full px-3 py-2 bg-neutral-700"
         >
           <option value="youtube">YouTube</option>
@@ -112,6 +114,7 @@ export default function AddToPlaylist() {
             <div className="max-h-60 overflow-y-auto border border-white rounded-md bg-neutral-800">
               <MediaSelector media={media} setMedia={setMedia}></MediaSelector>
             </div>
+            <FieldError errors={fieldErrors} name="mediaId" />
           </>
         )}
       </div>

@@ -1,0 +1,14 @@
+<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
+  <PropertyGroup>
+    <ProjectVersion>2.1</ProjectVersion>
+    <DockerTargetOS>Linux</DockerTargetOS>
+    <ProjectGuid>{181D76FC-CEE3-4D23-9733-602F41CDD71F}</ProjectGuid>
+    <DockerServiceName>streamwatch.api</DockerServiceName>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="docker-compose.yml" />
+    <None Include="default.conf" />
+    <None Include="nginx.conf" />
+    <None Include=".env" />
+  </ItemGroup>
+</Project>

@@ -102,6 +102,7 @@ public static class ConfigureServices
             var config = new AmazonS3Config
             {
                 ServiceURL = serviceUrl,
+                ForcePathStyle = true,
                 RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
                 ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
             };

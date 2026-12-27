@@ -16,106 +16,79 @@ import { RoomHubPlaylistHandlers } from "../../signalr/RoomHubPlaylistHandlers";
 import { RoomHubGeneralHandlers } from "../../signalr/RoomHubGeneralHandlers";
 
 export default function RoomPage() {
-  const setRoom = useRoomStore((state) => state.setRoom);
   const room = useRoomStore((state) => state.room);
-  const resetRoomValues = useRoomStore((state) => state.reset);
-  const setRoomUsers = useRoomStore((state) => state.setRoomUsers);
-  const setIsLeader = useRoomStore((state) => state.setIsLeader);
-  const setPlayerKey = useRoomStore((state) => state.setPlayerKey);
-  const liveStatus = useRoomStore((state) => state.liveButtonAlive);
+  const joined = useRoomStore((state) => state.joined);
+  const previousConnectionId = useRef<string | null>(null);
   const isLeader = useRoomStore((state) => state.isLeader);
   const { roomId } = useParams<{ roomId: string }>();
-  const { user } = useUser();
+  const userId = useUser().user?.nameid;
   const { connection, reloadConnection } = useSignalR();
   const player = useRef<MediaPlayerInstance>(null);
-  const { onSeeked, onPlay, onPause, onError, onEnded } = useVideoSync(player);
+  const playback = useVideoSync(player);
 
   useConfirmNavigation(true, "Are you sure you want to leave the room?", () => {
-    if (connection) reloadConnection();
+    void reloadConnection();
     document.title = "StreamWatch · Watch Together"
-    resetRoomValues();
+    previousConnectionId.current = null;
+    useRoomStore.getState().reset();
   });
 
   useEffect(() => {
-    if (!connection || !roomId || !user) return;
+    if (!connection || !roomId || !userId) return;
 
     const service = roomRealtimeService(connection);
 
-    const generalHandlers = new RoomHubGeneralHandlers(connection, user);
+    const generalHandlers = new RoomHubGeneralHandlers(connection, userId, roomId);
     const userHandlers = new RoomHubUsersHandlers(connection);
-    const chatHandlers = new RoomHubChatHandlers(connection, user);
-    const playlisHandlers = new RoomHubPlaylistHandlers(connection, user);
+    const chatHandlers = new RoomHubChatHandlers(connection, userId);
+    const playlistHandlers = new RoomHubPlaylistHandlers(connection);
 
-    //Register all
     generalHandlers.registerAll();
     userHandlers.registerAll();
     chatHandlers.registerAll();
-    playlisHandlers.registerAll();
+    playlistHandlers.registerAll();
 
-    (async () => {
+    let active = true;
+    const join = async () => {
       try {
-        const roomData = await service.connectToRoom(roomId);
-
-        console.log(roomData);
-
-        document.title = "Room: " + roomData.title;
-
-        const users = await service.getUsersFromRoom(roomId);
-        setRoomUsers(users);
-
-        if (roomData.leaderAccountId == user?.nameid) {
-          setIsLeader(true);
-        }
-
-        setRoom(roomData);
-        
-        setPlayerKey(roomData.id);
-
-        service.onReconnected((id) => {
-          console.log("Reconectado con id:", id);
-          if (!room?.id) return;
-
-          service.requestTimestampToOwner(room?.id);
-        });
-
-        service.onReconnecting((err) =>
-          console.warn("Intentando reconectar...", err),
-        );
-      } catch (err) {
-        const eObject = err as object;
-        const message = eObject.toString().split(":")[2].trim();
-
-        if (message === "USER_ALREADY_IN_ROOM")
-          alert("You are already in this room");
-        else {
-          alert(eObject);
-        }
+        const clockOffset = await service.clockOffset();
+        if (!active) return;
+        useRoomStore.setState({ clockOffset });
+        const previous = previousConnectionId.current;
+        previousConnectionId.current = connection.connectionId;
+        await service.connectToRoom(roomId, previous);
+      } catch (error) {
+        if (!active || connection.state !== "Connected") return;
+        console.error("Unable to join room", error);
+        alert(String(error).includes("USER_ALREADY_IN_ROOM")
+          ? "You are already in this room"
+          : "Unable to join the room.");
         window.location.href = "/";
       }
-    })();
+    };
+    void join();
 
     return () => {
+      active = false;
+      useRoomStore.setState({ joined: false, liveButtonAlive: "sync" });
       generalHandlers.unregisterAll();
       userHandlers.unregisterAll();
       chatHandlers.unregisterAll();
-      playlisHandlers.unregisterAll();
+      playlistHandlers.unregisterAll();
     };
-  }, [connection, roomId, user]);
+  }, [connection, roomId, userId]);
   return (
     <>
       <div className="flex flex-col sm:flex-row w-full h-[calc(100vh-56px)] overflow-hidden">
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="flex-1 min-h-0 overflow-hidden flex justify-center">
             <div className="aspect-video w-full max-h-full min-w-0">
-              {room && (
+              {!joined && <p role="status" className="text-center text-yellow-400">Syncing…</p>}
+              {room && joined && (
                 <VideoPlayer
                   roomState={room}
                   player={player}
-                  onSeeked={onSeeked}
-                  onPlay={onPlay}
-                  onPause={onPause}
-                  onError={onError}
-                  onEnded={onEnded}
+                  {...playback}
                 />
               )}
               
@@ -128,11 +101,6 @@ export default function RoomPage() {
               ★ You are the leader of this room ★
             </p>
           )}
-          {(!isLeader && liveStatus === "offline") && <p className="hidden md:inline text-xs text-white text-center select-none">
-            TIP: You can click the
-            <span className="font-mono text-red-500 animate-pulse">{" <offline> "}</span>{" "}
-            button to sync with the room leader
-          </p>}
           <div className="w-full h-auto md:h-16 shrink-0">
             <RoomBottomBar />
           </div>

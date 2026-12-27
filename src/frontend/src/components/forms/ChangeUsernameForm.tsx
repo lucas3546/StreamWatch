@@ -88,7 +88,7 @@ export default function ChangeUsernameForm() {
             bg-neutral-800 text-neutral-100
             border border-neutral-700
             rounded-xl px-3 py-2 transition
-            focus:ring-2 focus:ring-neutral-500 focus:outline-none w-full
+            focus:ring-2 focus:ring-accent/50 focus:border-accent focus:outline-none w-full
             ${!showButtons ? "opacity-30 cursor-default" : ""}
           `}
         />

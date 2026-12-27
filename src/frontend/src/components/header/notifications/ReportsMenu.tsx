@@ -75,15 +75,16 @@ export default function ReportsMenu() {
   useEffect(() => {
     if (!connection) return;
 
-    connection.on("ReceiveReport", (rep: GetPagedReportItemResponse) => {
+    const onReport = (rep: GetPagedReportItemResponse) => {
       console.log("Received report", rep);
       setReports((prev) => [rep, ...prev]);
-      setTotalItems(totalItems + 1);
+      setTotalItems((count) => count + 1);
       playSound("/sounds/notificationsound.mp3");
-    });
+    };
+    connection.on("ReceiveReport", onReport);
 
     return () => {
-      connection.off("ReceiveReport");
+      connection.off("ReceiveReport", onReport);
     };
   }, [connection]);
 

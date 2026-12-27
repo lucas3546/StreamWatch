@@ -3,11 +3,9 @@ import { BiSolidCategory, BiSolidHome, BiTrendingUp } from "react-icons/bi";
 import SidebarItemLink from "./SidebarItemlink";
 import SidebarDropdown from "./SidebarDropdown";
 import SidebarCategoriesItems from "./SidebarCategoriesItems";
-import { AiFillSetting } from "react-icons/ai";
 import { FaUserFriends } from "react-icons/fa";
 import { BiSolidVideos } from "react-icons/bi";
 import { RxAvatar } from "react-icons/rx";
-import { VscBlank } from "react-icons/vsc";
 import { IoIosFlag } from "react-icons/io";
 import { useUser } from "../../contexts/UserContext";
 import { useNavigate } from "react-router";
@@ -44,14 +42,7 @@ export default function Sidebar({
           className="md:hidden m-2 p-1 cursor-pointer"
           onClick={() => navigate("/")}
         >
-          <div className="flex items-center text-2xl font-semibold text-white truncate">
-            <img
-              src="/favicon.ico"
-              alt="StreamWatch"
-              className="w-7 h-7 flex-shrink-0"
-            />
-            <span className="truncate">StreamWatch</span>
-          </div>
+          <span className="wordmark text-2xl">StreamWatch</span>
         </h1>
 
 

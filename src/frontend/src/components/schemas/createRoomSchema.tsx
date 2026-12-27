@@ -18,10 +18,10 @@ export const createRoomSchema = z
 
     videoUrl: z.string().or(z.null()),
 
-    media: z.string().or(z.null()),
+    mediaId: z.string().or(z.null()),
   })
   .superRefine((data, ctx) => {
-    const { provider, videoUrl, media } = data;
+    const { provider, videoUrl, mediaId } = data;
 
     if (provider === "youtube") {
       if (!videoUrl) {
@@ -40,7 +40,7 @@ export const createRoomSchema = z
         }
       }
 
-      if (media) {
+      if (mediaId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["mediaId"],
@@ -51,7 +51,7 @@ export const createRoomSchema = z
 
     // --- LOCAL ---
     if (provider === "local") {
-      if (!media) {
+      if (!mediaId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["mediaId"],

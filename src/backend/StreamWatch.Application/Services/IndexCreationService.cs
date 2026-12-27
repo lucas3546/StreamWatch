@@ -4,31 +4,28 @@ using StreamWatch.Core.Cache;
 
 namespace StreamWatch.Application.Services;
 
-public class IndexCreationService : IHostedService
+public class IndexCreationService(RedisConnectionProvider provider) : IHostedService
 {
-    private readonly RedisConnectionProvider _provider;
-    public IndexCreationService(RedisConnectionProvider provider)
-    {
-        _provider = provider;
-    }
-
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        
-        //Drop
-        await _provider.Connection.ExecuteAsync("FLUSHALL");
-        await _provider.Connection.DropIndexAsync(typeof(RoomCache));
-        await _provider.Connection.DropIndexAsync(typeof(UserSessionCache));
+        await provider.Connection.CreateIndexAsync(typeof(RoomCache));
+        await provider.Connection.CreateIndexAsync(typeof(UserSessionCache));
 
-        //Creation
-        await _provider.Connection.CreateIndexAsync(typeof(RoomCache));
-        await _provider.Connection.CreateIndexAsync(typeof(UserSessionCache));
+        // With the single SignalR host, connections from a previous process are no longer live.
+        var sessions = provider.RedisCollection<UserSessionCache>();
+        var stale = await sessions.ToListAsync(cancellationToken);
+        if (stale.Count > 0) await sessions.DeleteAsync(stale);
 
-        
+        var rooms = provider.RedisCollection<RoomCache>();
+        foreach (var room in await rooms.Where(x => x.UsersCount > 0).ToListAsync(cancellationToken))
+        {
+            room.UsersCount = 0;
+            room.EmptySince = DateTimeOffset.UtcNow;
+            room.IsPaused = true;
+            room.PlaybackVersion++;
+            await rooms.UpdateAsync(room);
+        }
     }
 
-    public Task StopAsync(CancellationToken cancellationToken)
-    {
-        return Task.CompletedTask;
-    }
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

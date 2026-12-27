@@ -1,23 +1,38 @@
 import type { HubConnection } from "@microsoft/signalr";
-import { type User } from "../contexts/UserContext";
 import { useRoomStore } from "../stores/roomStore";
 import type { RoomUpdatedModel } from "../components/types/RoomUpdatedModel";
+import type { BasicUserRoomModel } from "../components/types/BasicUserRoomModel";
+import type { PlaybackState, RoomState } from "../components/types/RoomState";
 
 export class RoomHubGeneralHandlers {
   private connection: HubConnection;
-  private currentUser: User | null;
-  private store = useRoomStore.getState();
-  constructor(connection: HubConnection, user: User) {
+  private userId: string;
+  private roomId: string;
+
+  constructor(connection: HubConnection, userId: string, roomId: string) {
     this.connection = connection;
-    this.currentUser = user;
+    this.userId = userId;
+    this.roomId = roomId;
   }
 
+  private onJoined = (room: RoomState, users: BasicUserRoomModel[]) => {
+    if (room.id !== this.roomId) return;
+    document.title = "Room: " + room.title;
+    useRoomStore.setState({
+      room,
+      joined: true,
+      roomUsers: users,
+      playlistItems: room.playlistVideoItems ?? [],
+      isLeader: room.leaderAccountId === this.userId,
+      liveButtonAlive: "sync",
+      playerKey: this.connection.connectionId + ":" + room.videoRevision,
+    });
+  };
+
   private onRoomUpdated = (model: RoomUpdatedModel) => {
-    console.log("Received new room basic data update:", model);
-
     const { room } = useRoomStore.getState();
-    if (!room) return;
-
+    if (!room || room.id !== this.roomId) return;
+    document.title = "Room: " + (model.title ?? room.title);
     useRoomStore.setState({
       room: {
         ...room,
@@ -27,35 +42,31 @@ export class RoomHubGeneralHandlers {
       },
     });
   };
-  
 
-  private onNewLeader = (userId: string) => {
-    const { room } = useRoomStore.getState();
-    const { setLiveButton } = useRoomStore.getState();
-    console.log("New leader received", userId);
-    console.log(room);
-    if (!room) return;
+  private onPlayback = (update: PlaybackState) => {
+    const { room, joined } = useRoomStore.getState();
+    if (!joined || !room || room.id !== update.id || update.playbackVersion <= room.playbackVersion) return;
 
-
-    if (this.currentUser?.nameid === userId) {
-      useRoomStore.setState({
-        isLeader: true,
-      });
-    } else {
-      useRoomStore.setState({
-        isLeader: false,
-      });
-
-      setLiveButton("live")
-    }
+    const changedVideo = update.videoRevision !== room.videoRevision;
+    useRoomStore.setState({
+      room: { ...room, ...update },
+      isLeader: update.leaderAccountId === this.userId,
+      ...(changedVideo && {
+        playerKey: this.connection.connectionId + ":" + update.videoRevision,
+        liveButtonAlive: "sync",
+      }),
+    });
   };
 
   public registerAll() {
+    this.connection.on("RoomJoined", this.onJoined);
     this.connection.on("RoomUpdated", this.onRoomUpdated);
-    this.connection.on("NewLeader", this.onNewLeader);
+    this.connection.on("RoomVideoStateUpdated", this.onPlayback);
   }
 
   public unregisterAll() {
+    this.connection.off("RoomJoined", this.onJoined);
     this.connection.off("RoomUpdated", this.onRoomUpdated);
+    this.connection.off("RoomVideoStateUpdated", this.onPlayback);
   }
 }

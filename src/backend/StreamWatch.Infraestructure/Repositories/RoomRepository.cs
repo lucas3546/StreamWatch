@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using StackExchange.Redis;
 using Redis.OM;
 using Redis.OM.Contracts;
 using Redis.OM.Searching;
@@ -12,15 +13,33 @@ namespace StreamWatch.Infraestructure.Repositories;
 
 public class RoomRepository : IRoomRepository
 {
-    private readonly RedisConnectionProvider _provider;
+    private readonly IDatabase _database;
     private readonly IRedisCollection<RoomCache> _rooms;
     private readonly ICurrentUserService _user;
 
-    public RoomRepository(RedisConnectionProvider provider, ICurrentUserService currentUser)
+    public RoomRepository(RedisConnectionProvider provider, ICurrentUserService currentUser, IConnectionMultiplexer redis)
     {
-        _provider = provider;
+        _database = redis.GetDatabase();
         _rooms = (RedisCollection<RoomCache>)provider.RedisCollection<RoomCache>();
         _user = currentUser;
+    }
+
+    // Serialize read-modify-write operations across hub calls, HTTP requests and cleanup.
+    public async Task<IAsyncDisposable> LockAsync(string roomId, CancellationToken ct = default)
+    {
+        var key = $"StreamWatch:room-lock:{roomId}";
+        var token = Guid.NewGuid().ToString();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!await _database.LockTakeAsync(key, token, TimeSpan.FromSeconds(30)))
+            await Task.Delay(Random.Shared.Next(15, 50), timeout.Token);
+
+        return new RoomLock(_database, key, token);
+    }
+
+    private sealed class RoomLock(IDatabase database, string key, string token) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync() => await database.LockReleaseAsync(key, token);
     }
 
     public async Task<RoomCache?> GetByIdAsync(string id, CancellationToken ct = default)

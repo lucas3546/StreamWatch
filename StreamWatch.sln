@@ -6,13 +6,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "backend", "backend", "{BF60
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "frontend", "frontend", "{7B56DDF2-D738-466B-84C9-4EF331D68FCC}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{8F744C24-5E70-46C3-8538-002DA7F8E5B1}"
-	ProjectSection(SolutionItems) = preProject
-		compose.yaml = compose.yaml
-		.env = .env
-		default.conf = default.conf
-		nginx.conf = nginx.conf
-	EndProjectSection
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StreamWatch.Frontend", "src\frontend\StreamWatch.Frontend.csproj", "{05EEB1D0-25EF-4EE9-BE25-5D84CCD48355}"
+EndProject
+Project("{E53339B2-1760-4266-BCC7-CA923CBCF16C}") = "docker-compose", "docker-compose.dcproj", "{181D76FC-CEE3-4D23-9733-602F41CDD71F}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StreamWatch.Api", "src\backend\StreamWatch.Api\StreamWatch.Api.csproj", "{B49AA310-DBDC-4C03-BFBA-A852BFE73033}"
 EndProject
@@ -44,6 +40,14 @@ Global
 		{C4EB2C30-E54E-46BA-BFA5-0D5A6196059E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C4EB2C30-E54E-46BA-BFA5-0D5A6196059E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C4EB2C30-E54E-46BA-BFA5-0D5A6196059E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{181D76FC-CEE3-4D23-9733-602F41CDD71F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{181D76FC-CEE3-4D23-9733-602F41CDD71F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{181D76FC-CEE3-4D23-9733-602F41CDD71F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{181D76FC-CEE3-4D23-9733-602F41CDD71F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{05EEB1D0-25EF-4EE9-BE25-5D84CCD48355}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{05EEB1D0-25EF-4EE9-BE25-5D84CCD48355}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{05EEB1D0-25EF-4EE9-BE25-5D84CCD48355}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{05EEB1D0-25EF-4EE9-BE25-5D84CCD48355}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -55,5 +59,6 @@ Global
 		{45602C67-DADD-4B35-A4B7-C339228A57E0} = {BF609F87-7963-498E-AB28-444B69996B9E}
 		{0F93F72E-5B6E-41A8-B670-F98784694EB4} = {BF609F87-7963-498E-AB28-444B69996B9E}
 		{C4EB2C30-E54E-46BA-BFA5-0D5A6196059E} = {BF609F87-7963-498E-AB28-444B69996B9E}
+		{05EEB1D0-25EF-4EE9-BE25-5D84CCD48355} = {7B56DDF2-D738-466B-84C9-4EF331D68FCC}
 	EndGlobalSection
 EndGlobal

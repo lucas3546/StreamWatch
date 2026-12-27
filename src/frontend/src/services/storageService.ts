@@ -14,6 +14,10 @@ export interface StorageResponse {
   medias: Media[];
 }
 
+export interface StorageOverviewResponse extends StorageResponse {
+  limitUsagePerUser: number;
+}
+
 export interface GeneratePresigned {
   fileName: string;
   size: number;
@@ -32,7 +36,7 @@ export interface SetUploadedRequest {
   mediaId: number;
 }
 
-export async function getOverview(): Promise<StorageResponse> {
+export async function getOverview(): Promise<StorageOverviewResponse> {
   return api.get("/accountstorage/overview").then((res) => res.data);
 }
 

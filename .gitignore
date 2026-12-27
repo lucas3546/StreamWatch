@@ -13,3 +13,8 @@ cert.pem
 key.pem
 certs/cert.pem
 certs/key.pem
+
+# Local coding agent instructions
+/AGENTS.md
+/.env
+/src/backend/StreamWatch.Api/appsettings.json

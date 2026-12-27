@@ -54,12 +54,12 @@ export default function LoginPage() {
   };
 
   return (
-    <FormContainer>
+    <FormContainer compact>
       <form
         onSubmit={handleSubmit}
-        className="w-full h-screen md:h-auto flex flex-col w-full text-left gap-2"
+        className="flex flex-col gap-3 p-2 text-sm"
       >
-        <h2 className="text-3xl text-center">Login</h2>
+        <h2 className="mb-3 text-2xl text-center">Login</h2>
 
         <label className="w-full">Email:</label>
         <input
@@ -68,7 +68,7 @@ export default function LoginPage() {
           placeholder="youremail@email.com"
           className="w-full bg-neutral-800 border border-neutral-700
                      rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-neutral-500"
+                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
         ></input>
         <FieldError errors={fieldErrors} name="email" />
 
@@ -78,7 +78,7 @@ export default function LoginPage() {
           name="password"
           className="w-full bg-neutral-800 border border-neutral-700
                      rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-neutral-500"
+                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
         ></input>
         <FieldError errors={fieldErrors} name="password" />
         <p>
@@ -93,11 +93,11 @@ export default function LoginPage() {
         )}
 
         {isLoading ? (
-          <button className="disabled bg-neutral-800 rounded-sm mx-auto p-2">
+          <button className="primary-action mt-2 min-h-11 opacity-60">
             Loading
           </button>
         ) : (
-          <button className="bg-neutral-700 rounded-sm mx-auto p-2 hover:bg-gray-500 cursor-pointer">
+          <button className="primary-action mt-2 min-h-11">
             Login
           </button>
         )}

@@ -6,7 +6,9 @@ import type { LiveStatusType } from "../components/types/LiveStatusType";
 import type { RoomChatMessageType } from "../components/types/RoomMessageType";
 
 interface RoomStore {
-  playerKey : string;
+  clockOffset: number;
+  joined: boolean;
+  playerKey: string;
   room: RoomState | null;
   playlistItems: PlaylistVideoItemModel[];
   chatMessages: RoomChatMessageType[];
@@ -14,41 +16,35 @@ interface RoomStore {
   isLeader: boolean;
   liveButtonAlive: LiveStatusType;
 
-  //setters
-  setRoom: (room: RoomState) => void;
   addPlaylistItem: (item: PlaylistVideoItemModel) => void;
   addChatMessage: (msg: RoomChatMessageType) => void;
   addUserRoom: (user: BasicUserRoomModel) => void;
-  setRoomUsers: (users: BasicUserRoomModel[]) => void;
   removeUserRoom: (userId: string) => void;
-  setIsLeader: (isleader: boolean) => void;
   setLiveButton: (type: LiveStatusType) => void;
-  setPlayerKey: (key : string) => void;
+  setPlayerKey: (key: string) => void;
   reset: () => void;
 }
 
 const initialState = {
+  clockOffset: 0,
+  joined: false,
   playerKey: "",
   room: null,
   playlistItems: [],
   chatMessages: [],
   roomUsers: [],
   isLeader: false,
-  liveButtonAlive: "offline" as LiveStatusType,
+  liveButtonAlive: "sync" as LiveStatusType,
 };
 
 export const useRoomStore = create<RoomStore>((set) => ({
   ...initialState,
 
-  setRoom: (room) =>
-    set({
-      room,
-      playlistItems: room.playlistVideoItems ?? [],
-    }),
-
   addPlaylistItem: (item) =>
     set((state) => ({
-      playlistItems: [...state.playlistItems, item],
+      playlistItems: state.playlistItems.some((entry) => entry.id === item.id)
+        ? state.playlistItems
+        : [...state.playlistItems, item],
     })),
 
   addChatMessage: (msg) =>
@@ -56,19 +52,15 @@ export const useRoomStore = create<RoomStore>((set) => ({
       chatMessages: [...state.chatMessages, msg],
     })),
 
-  setRoomUsers: (users) => set({ roomUsers: users }),
-
   addUserRoom: (user) =>
     set((state) => ({
-      roomUsers: [...state.roomUsers, user],
+      roomUsers: [...state.roomUsers.filter((entry) => entry.userId !== user.userId), user],
     })),
 
   removeUserRoom: (userId: string) =>
     set((state) => ({
       roomUsers: state.roomUsers.filter((u) => u.userId !== userId),
     })),
-
-  setIsLeader: (isleader) => set({ isLeader: isleader }),
 
   setLiveButton: (livebutton) => set({ liveButtonAlive: livebutton }),
 

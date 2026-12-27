@@ -1,20 +1,19 @@
 import type { HubConnection } from "@microsoft/signalr";
 import { useRoomStore } from "../stores/roomStore";
-import { type User } from "../contexts/UserContext";
 import type { RoomChatMessageType } from "../components/types/RoomMessageType";
 
 export class RoomHubChatHandlers {
   private connection: HubConnection;
-  private currentUser: User | null;
+  private userId: string;
   private store = useRoomStore.getState();
-  constructor(connection: HubConnection, user: User) {
+  constructor(connection: HubConnection, userId: string) {
     this.connection = connection;
-    this.currentUser = user;
+    this.userId = userId;
   }
 
   private onReceiveMessage = (chatMessage: RoomChatMessageType) => {
     console.log("Received chat message:", chatMessage);
-    if (this.currentUser?.name === chatMessage.userName) {
+    if (this.userId === chatMessage.userId) {
       chatMessage.fromMe = true;
     }
     this.store.addChatMessage(chatMessage);

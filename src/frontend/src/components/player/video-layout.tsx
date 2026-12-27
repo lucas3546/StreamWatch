@@ -1,7 +1,7 @@
 import captionStyles from "./captions.module.css";
-import styles from "./video-layout.module.css";
+import "./video-layout.module.css";
 
-import { Captions, Controls, Gesture, MediaPlayerInstance } from "@vidstack/react";
+import { Captions, Controls } from "@vidstack/react";
 
 import * as Buttons from "./buttons";
 import * as Menus from "./menus";
@@ -9,18 +9,15 @@ import * as Sliders from "./sliders";
 import { TimeGroup } from "./time-group";
 import { useRoomStore } from "../../stores/roomStore";
 import LiveBadge from "../badge/LiveBadge";
-import type { RefObject } from "react";
 
 export interface VideoLayoutProps {
   thumbnails?: string;
-  playerRef: RefObject<MediaPlayerInstance | null>;
 }
 
-export function VideoLayout({ thumbnails, playerRef }: VideoLayoutProps) {
+export function VideoLayout({ thumbnails }: VideoLayoutProps) {
   const isLeader = useRoomStore((state) => state.isLeader);
   return (
     <>
-      <Gestures />
       <Captions
         className={`${captionStyles.captions}  media-preview:opacity-0 media-controls:bottom-[85px] opacity-100 absolute inset-0 bottom-4 z-10 select-none break-words  transition-[opacity,bottom] duration-300`}
       />
@@ -60,33 +57,6 @@ export function VideoLayout({ thumbnails, playerRef }: VideoLayoutProps) {
           </Controls.Group>
         </div>
       </Controls.Root>
-    </>
-  );
-}
-
-function Gestures() {
-  return (
-    <>
-      <Gesture
-        className="absolute inset-0 z-0 block h-full w-full"
-        event="pointerup"
-        action="toggle:paused"
-      />
-      <Gesture
-        className="absolute inset-0 z-0 block h-full w-full"
-        event="dblpointerup"
-        action="toggle:fullscreen"
-      />
-      <Gesture
-        className="absolute left-0 top-0 z-10 block h-full w-1/5"
-        event="dblpointerup"
-        action="seek:-10"
-      />
-      <Gesture
-        className="absolute right-0 top-0 z-10 block h-full w-1/5"
-        event="dblpointerup"
-        action="seek:10"
-      />
     </>
   );
 }

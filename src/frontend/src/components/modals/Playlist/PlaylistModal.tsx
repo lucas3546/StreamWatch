@@ -21,7 +21,7 @@ export default function PlaylistModal() {
   const onClickVideoItem = (itemId: string) => {
     if (!connection) return;
 
-    if(!isLeader) alert("You're not the leader of this room")
+    if (!isLeader) return alert("You're not the leader of this room")
 
     const service = roomRealtimeService(connection);
 
@@ -31,7 +31,7 @@ export default function PlaylistModal() {
       playlistItemId: itemId,
     };
 
-    service.changeVideoFromPlaylist(request);
+    void service.changeVideoFromPlaylist(request).catch((error) => console.error("Video change failed", error));
   };
 
   const openButtonContent = (
@@ -62,7 +62,7 @@ export default function PlaylistModal() {
               key={item.id}
               item={item}
               onClick={onClickVideoItem}
-              currentPlayingVideoUrl={room?.videoUrl || ""}
+              active={room?.playlistItemId ? room.playlistItemId === item.id : room?.videoUrl === item.videoUrl}
             />
           ))}
         </div>

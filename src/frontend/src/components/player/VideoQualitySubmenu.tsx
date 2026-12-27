@@ -12,7 +12,7 @@ export default function VideoQualitySubmenu() {
       <Menu.Button disabled={options.disabled}>Quality ({hint})</Menu.Button>
       <Menu.Content>
         <Menu.RadioGroup value={options.selectedValue}>
-          {options.map(({ quality, label, value, bitrateText, select }) => (
+          {options.map(({ label, value, select }) => (
             <Menu.Radio value={value} onSelect={select} key={value}>
               {label}
             </Menu.Radio>

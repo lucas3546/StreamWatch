@@ -49,11 +49,7 @@ public class MediaProcessingService : IMediaProcessingService
                 new StreamPipeSink(ms),
                 options =>
                     options
-                        .Seek(TimeSpan.FromSeconds(1))
-                        .Resize(600, 800)
-                        .WithFrameOutputCount(1) 
-                        .WithVideoCodec("libwebp")
-                        .ForceFormat("webp")
+                        .WithCustomArgument("-ss 1 -vf scale=600:800 -frames:v 1 -c:v libwebp -f webp")
             )
             .ProcessAsynchronously();
 
@@ -73,11 +69,7 @@ public class MediaProcessingService : IMediaProcessingService
             .OutputToPipe(
                 new StreamPipeSink(outputStream),
                 opt =>
-                    opt.Seek(TimeSpan.FromSeconds(1))
-                        .Resize(600, 800)
-                        .WithFrameOutputCount(1)
-                        .WithVideoCodec("libwebp")
-                        .ForceFormat("webp")
+                    opt.WithCustomArgument("-ss 1 -vf scale=600:800 -frames:v 1 -c:v libwebp -f webp")
             )
             .ProcessAsynchronously();
 

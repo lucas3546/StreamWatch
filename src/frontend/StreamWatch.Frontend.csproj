@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);node_modules/**;build/**;dist/**</DefaultItemExcludes>
+    <RunWorkingDirectory>$(MSBuildProjectDirectory)</RunWorkingDirectory>
+    <RunCommand>npm</RunCommand>
+    <RunArguments>run dev</RunArguments>
+    <RunCommand Condition="'$(OS)' == 'Windows_NT'">cmd.exe</RunCommand>
+    <RunArguments Condition="'$(OS)' == 'Windows_NT'">/c npm run dev</RunArguments>
+  </PropertyGroup>
+
+  <Target Name="InstallFrontend" BeforeTargets="Run" Condition="!Exists('node_modules/.bin/vite')">
+    <Exec Command="npm ci" />
+  </Target>
+
+  <Target Name="StartFrontend" DependsOnTargets="InstallFrontend">
+    <Exec Command="npm run dev" />
+  </Target>
+
+  <Target Name="BuildFrontend" DependsOnTargets="InstallFrontend">
+    <Exec Command="npm run build" />
+  </Target>
+</Project>

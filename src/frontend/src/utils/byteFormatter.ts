@@ -2,13 +2,14 @@ export default function formatBytes(
   bytes: number,
   decimals: number = 2,
 ): string {
-  if (bytes === 0) return "0 Bytes";
+  const units = ["Bytes", "KB", "MB", "GB", "TB", "PB"];
+  let value = bytes;
+  let unit = 0;
 
-  const k = 1024; // base binaria (cambiá a 1000 si querés decimal)
-  const sizes = ["Bytes", "KB", "MB", "GB", "TB", "PB"];
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
 
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  const value = parseFloat((bytes / Math.pow(k, i)).toFixed(decimals));
-
-  return `${value} ${sizes[i]}`;
+  return `${Number(value.toFixed(decimals))} ${units[unit]}`;
 }

@@ -1,5 +1,3 @@
-using System;
-using Amazon.Runtime.Internal.Util;
 using Microsoft.Extensions.Logging;
 using StreamWatch.Application.Common.Interfaces;
 
@@ -16,33 +14,21 @@ public class RoomsCleanupJob
         _logger = logger;
     }
 
-public async Task RemoveEmptyRooms()
-{
-    _logger.LogInformation("Starting empty rooms cleanup");
+    public async Task RemoveEmptyRooms()
+    {
+        var cutoff = DateTimeOffset.UtcNow.AddMinutes(-5);
+        foreach (var candidate in await _roomRepository.GetEmptyRooms())
+        {
+            if (candidate.IsPermanent || candidate.EmptySince is null || candidate.EmptySince > cutoff) continue;
 
-    var rooms = (await _roomRepository.GetEmptyRooms()).ToList();
-
-    if (!rooms.Any())
-        return;
-
-
-    var roomsToRemove = rooms
-    .Where(x =>
-        !x.IsPermanent &&
-        x.EmptySince.HasValue &&
-        DateTimeOffset.UtcNow - x.EmptySince.Value >= TimeSpan.FromMinutes(5))
-    .ToList();
-
-
-    if (!roomsToRemove.Any())
-        return;
-
-    await _roomRepository.DeleteAsync(roomsToRemove);
-
-    _logger.LogInformation(
-        "Rooms cleanup completed, Rooms={RoomsCount} deleted",
-        roomsToRemove.Count
-    );
-}
-
+            var id = candidate.Id.ToString();
+            await using var lease = await _roomRepository.LockAsync(id);
+            var room = await _roomRepository.GetByIdAsync(id);
+            if (room is { IsPermanent: false, UsersCount: 0 } && room.EmptySince <= cutoff)
+            {
+                await _roomRepository.DeleteAsync(room);
+                _logger.LogInformation("Removed empty room {RoomId}", id);
+            }
+        }
+    }
 }

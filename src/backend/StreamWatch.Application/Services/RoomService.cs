@@ -86,22 +86,14 @@ public class RoomService : IRoomService
         else if (request.Provider == RoomVideoProvider.YouTube)
         {
 
-            if (string.IsNullOrEmpty(request.VideoUrl))
-            {
-                return Result<CreateRoomResponse>.Failure(new ValidationError("VideoUrl can't be null with the selected provider"));
-            }
+            var video = await VideoUrlHelper.GetYouTubeVideoAsync(request.VideoUrl);
+            if (video is null)
+                return Result<CreateRoomResponse>.Failure(new ValidationError(nameof(request.VideoUrl), "Invalid YouTube URL."));
 
-            var platform = VideoUrlHelper.GetPlatform(request.VideoUrl);
-            if (platform is null)
-            {
-                return Result<CreateRoomResponse>.Failure(new ValidationError("Invalid YoutubeUrl"));
-            }
-
-            var thumbnailUrl = VideoUrlHelper.GetThumbnailUrl(request.VideoUrl);
-            room.VideoUrl = request.VideoUrl;
-            room.ThumbnailUrl = thumbnailUrl ?? "";
+            room.VideoUrl = video.Url;
+            room.ThumbnailUrl = video.ThumbnailUrl;
             room.VideoProvider = "YouTube";
-            videoTitle = await VideoUrlHelper.GetVideoTitleAsync(request.VideoUrl) ?? "Unknown";
+            videoTitle = video.Title;
         }
         else
         {
@@ -111,6 +103,7 @@ public class RoomService : IRoomService
         var playlistItem = new PlaylistVideoItem(room.VideoUrl, videoTitle, room.ThumbnailUrl, room.VideoProvider.ToString(), _user.Id, _user.Name);
 
         room.PlaylistVideoItems.Add(playlistItem);
+        room.PlaylistItemId = playlistItem.Id;
 
         var roomId = await _roomRepository.SaveAsync(room);
 
@@ -127,6 +120,7 @@ public class RoomService : IRoomService
     {
         ArgumentException.ThrowIfNullOrEmpty(_user.Id);
 
+        await using var lease = await _roomRepository.LockAsync(request.Id);
         var room = await _roomRepository.GetByIdAsync(request.Id);
 
         if (room is null) return Result.Failure(new NotFoundError("Room not found!"));
@@ -150,9 +144,6 @@ public class RoomService : IRoomService
 
         ArgumentException.ThrowIfNullOrEmpty(_user.Name);
 
-        var room = await _roomRepository.GetByIdAsync(request.RoomId);
-        if (room is null) return Result<PlaylistVideoItem>.Failure(new NotFoundError("Room not found!"));
-
         var playlistVideoItem = new PlaylistVideoItem();
 
         if (request.Provider == RoomVideoProvider.Local)
@@ -168,18 +159,22 @@ public class RoomService : IRoomService
         }
         else if (request.Provider == RoomVideoProvider.YouTube)
         {
-            var platform = VideoUrlHelper.GetPlatform(request.VideoUrl);
-            if (platform is null) return Result<PlaylistVideoItem>.Failure(new ValidationError(nameof(request.VideoUrl), "The URL entered is invalid."));
+            var video = await VideoUrlHelper.GetYouTubeVideoAsync(request.VideoUrl);
+            if (video is null)
+                return Result<PlaylistVideoItem>.Failure(new ValidationError(nameof(request.VideoUrl), "Invalid YouTube URL."));
 
-            playlistVideoItem.VideoUrl = request.VideoUrl;
-            playlistVideoItem.ThumbnailUrl = VideoUrlHelper.GetThumbnailUrl(request.VideoUrl) ?? "";
+            playlistVideoItem.VideoUrl = video.Url;
+            playlistVideoItem.ThumbnailUrl = video.ThumbnailUrl;
             playlistVideoItem.Provider = "YouTube";
-            playlistVideoItem.VideoTitle = await VideoUrlHelper.GetVideoTitleAsync(request.VideoUrl) ?? "Unknown";
+            playlistVideoItem.VideoTitle = video.Title;
         }
 
         playlistVideoItem.AccountId = _user.Id;
         playlistVideoItem.UserName = _user.Name;
 
+        await using var lease = await _roomRepository.LockAsync(request.RoomId);
+        var room = await _roomRepository.GetByIdAsync(request.RoomId);
+        if (room is null) return Result<PlaylistVideoItem>.Failure(new NotFoundError("Room not found!"));
         room.PlaylistVideoItems.Add(playlistVideoItem);
 
         await _roomRepository.UpdateAsync(room);
@@ -190,16 +185,21 @@ public class RoomService : IRoomService
 
     }
 
-    public async Task<Result> ChangeVideoFromPlaylistItemAsync(ChangeVideoFromPlaylistItemRequest request)
+    public async Task<Result<RoomCache>> ChangeVideoFromPlaylistItemAsync(ChangeVideoFromPlaylistItemRequest request)
     {
         var room = await _roomRepository.GetByIdAsync(request.RoomId);
         
-        if (room is null) return Result.Failure(new NotFoundError("Room not found!"));
+        if (room is null) return Result<RoomCache>.Failure(new NotFoundError("Room not found!"));
 
-        if(room.LeaderAccountId != _user.Id) return Result.Failure(new ValidationError("You are not the leader of this room"));
+        if(room.LeaderAccountId != _user.Id) return Result<RoomCache>.Failure(new ValidationError("You are not the leader of this room"));
 
         var videoItem = room.PlaylistVideoItems.FirstOrDefault(x => x.Id == request.PlaylistItemId);
 
+        if (videoItem is null) return Result<RoomCache>.Failure(new NotFoundError("Playlist item not found"));
+        room.PlaylistItemId = videoItem.Id;
+        room.VideoRevision++;
+        room.PlaybackVersion++;
+        room.LastLeaderUpdateTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         room.VideoUrl = videoItem.VideoUrl;
         room.VideoProvider = videoItem.Provider;
         room.ThumbnailUrl = videoItem.ThumbnailUrl;
@@ -208,7 +208,7 @@ public class RoomService : IRoomService
 
         await _roomRepository.UpdateAsync(room);
 
-        return Result.Success();
+        return Result<RoomCache>.Success(room);
     }
     public async Task<RoomCache?> GetRoomByIdAsync(string roomId)
     {
@@ -233,6 +233,7 @@ public class RoomService : IRoomService
     public async Task<RoomCache> ChangeRoomLeader(string userId, RoomCache room)
     {
         room.LeaderAccountId = userId;
+        room.PlaybackVersion++;
 
         await _roomRepository.UpdateAsync(room);
 
@@ -256,6 +257,8 @@ public class RoomService : IRoomService
         if (room.UsersCount <= 0)
         {
             room.UsersCount = 0;
+            room.IsPaused = true;
+            room.PlaybackVersion++;
             room.EmptySince = DateTimeOffset.UtcNow;
         }
 
@@ -265,24 +268,29 @@ public class RoomService : IRoomService
         return room;
     }
 
-    public async Task<Result> UpdateVideoStateAsync(UpdateVideoStateRequest request)
+    public async Task<Result<RoomCache>> UpdateVideoStateAsync(UpdateVideoStateRequest request)
     {
         var room = await _roomRepository.GetByIdAsync(request.RoomId);
-        if (room is null) return Result.Failure(new NotFoundError("Room not found"));
+        if (room is null) return Result<RoomCache>.Failure(new NotFoundError("Room not found"));
 
-        if(room.LeaderAccountId != _user.Id) return Result.Failure(new ValidationError("You are not the leader of this room"));
+        if(room.LeaderAccountId != _user.Id) return Result<RoomCache>.Failure(new ValidationError("You are not the leader of this room"));
 
+        if (request.VideoRevision != room.VideoRevision || request.PlaylistItemId != room.PlaylistItemId)
+            return Result<RoomCache>.Failure(new ValidationError("Video has changed"));
+
+        room.PlaybackVersion++;
         room.CurrentVideoTime = request.CurrentTimestamp;
-        room.LastLeaderUpdateTime = request.SentAt;
+        room.LastLeaderUpdateTime = Math.Min(request.SentAt, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         room.IsPaused = request.IsPaused;
 
         await _roomRepository.UpdateAsync(room);
 
-        return Result.Success();
+        return Result<RoomCache>.Success(room);
     }
 
     public async Task<Result> RemoveRoom(string roomId)
     {
+        await using var lease = await _roomRepository.LockAsync(roomId);
         var room = await _roomRepository.GetByIdAsync(roomId);
 
         if(room is null) return Result.Failure(new NotFoundError("Not found"));
@@ -300,41 +308,31 @@ public class RoomService : IRoomService
 
     public async Task SendMessageToChatAsync(SendMessageRequest request, string? imageUrl)
     {
-        var (countryCode, countryName) = _user.Country;
-        
-        var messageModel = new RoomMessageModel(
-            isNotification: false, 
-            text: request.Message, 
-            userName: _user.Name, 
-            countryCode: countryCode, 
-            countryName: countryName, 
-            image: imageUrl, 
-            userId: _user.Id,
-            replyToMessageId: request.ReplyToMessageId,
-            isWhisper: false
-        );
-
-        await _realtimeMessengerService.SendToGroupAsync(request.RoomId, "ReceiveMessage", messageModel);
+        var message = CreateChatMessage(request, imageUrl, isWhisper: false);
+        await _realtimeMessengerService.SendToGroupAsync(request.RoomId, "ReceiveMessage", message);
     }
 
     public async Task SendWhisperToChatAsync(SendMessageRequest request, string? imageUrl, string targetConnectionId)
     {
-        var (countryCode, countryName) = _user.Country;
-        
-        var messageModel = new RoomMessageModel(
-            isNotification: false, 
-            text: request.Message, 
-            userName: _user.Name, 
-            countryCode: countryCode, 
-            countryName: countryName, 
-            image: imageUrl, 
-            userId: _user.Id,
-            replyToMessageId: request.ReplyToMessageId,
-            isWhisper: true
-        );
-
-        await _realtimeMessengerService.SendToClientAsync(targetConnectionId, "ReceiveMessage", messageModel);
+        var message = CreateChatMessage(request, imageUrl, isWhisper: true);
+        await _realtimeMessengerService.SendToClientAsync(targetConnectionId, "ReceiveMessage", message);
     }
 
+    private RoomMessageModel CreateChatMessage(SendMessageRequest request, string? imageUrl, bool isWhisper)
+    {
+        var (countryCode, countryName) = _user.Country;
 
+        return new RoomMessageModel(
+            isNotification: false,
+            text: request.Message,
+            userName: _user.Name,
+            countryCode: countryCode,
+            countryName: countryName,
+            image: imageUrl,
+            userId: _user.Id,
+            replyToMessageId: request.ReplyToMessageId,
+            isWhisper: isWhisper,
+            profilePicUrl: _user.ProfilePicUrl
+        );
+    }
 }

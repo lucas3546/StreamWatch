@@ -2,35 +2,33 @@ import { useEffect, useState } from "react";
 import {
   getPagedRooms,
   type GetPagedRoomsItem,
+  type GetPagedRoomsRequest,
 } from "../../services/roomService";
 import RoomCard from "../../components/cards/RoomCard";
 import RoomGrid from "../../components/grids/RoomGrid";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useSignalR } from "../../hooks/useSignalR";
 import { TbReload } from "react-icons/tb";
 import Icon from "../../components/icon/Icon";
 
 interface RoomPageProps {
   category?: string;
-  order?: string;
+  order?: GetPagedRoomsRequest["orderBy"];
 }
 
-export default function RoomsPage({ category, order }: RoomPageProps) {
+export default function RoomsPage({ category, order = "Recent" }: RoomPageProps) {
   const { categoryName } = useParams();
-  category = categoryName || "All";
+  const selectedCategory = categoryName || category || "All";
+  return <RoomList key={selectedCategory} category={selectedCategory} order={order} />;
+}
+
+function RoomList({ category, order }: Required<RoomPageProps>) {
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(0);
   const [rooms, setRooms] = useState<GetPagedRoomsItem[]>([]);
   const [pendingRooms, setPendingRooms] = useState<GetPagedRoomsItem[]>([]);
   const [loading, setLoading] = useState(false);
   const { connection } = useSignalR();
-
-  useEffect(() => {
-    console.log("Category changed, resetting state:", category);
-    setRooms([]);
-    setPage(1);
-    setTotalPages(0);
-  }, [category]);
 
   useEffect(() => {
     const fetchRooms = async () => {
@@ -124,7 +122,7 @@ export default function RoomsPage({ category, order }: RoomPageProps) {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col overflow-y-auto">
+    <div className="mx-auto w-full max-w-screen-2xl p-4 sm:p-7">
       <RoomGrid>
         {rooms?.length > 0 ? (
           rooms?.map((room) => (
@@ -140,8 +138,8 @@ export default function RoomsPage({ category, order }: RoomPageProps) {
             />
           )) || null
         ) : !loading ? (
-          <div className="col-span-full flex flex-col items-center gap-3 py-16 opacity-80">
-            <div className="p-4 rounded-full bg-neutral-800/40">
+          <div className="col-span-full flex flex-col items-center gap-3 rounded-2xl border border-defaultbordercolor bg-neutral-900/70 px-4 py-16 text-center">
+            <div className="p-4 rounded-2xl bg-primary/20 text-accent">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 className="w-10 h-10"
@@ -161,13 +159,16 @@ export default function RoomsPage({ category, order }: RoomPageProps) {
             <h2 className="text-lg font-semibold">
               There are no rooms here yet.
             </h2>
-            <p className="text-sm text-neutral-400 text-center max-w-xs">
-              Create the first one!
-            </p>
+            <Link to="/rooms/create" className="primary-action">Create a room</Link>
           </div>
         ) : null}
 
-        {loading && <p className="col-span-full text-center">Loading...</p>}
+        {loading && (
+          <div role="status" className="col-span-full flex items-center justify-center gap-3 py-12 text-neutral-300">
+            <span className="size-5 rounded-full border-2 border-accent border-t-transparent motion-safe:animate-spin" />
+            Loading rooms…
+          </div>
+        )}
       </RoomGrid>
       {pendingRooms.length > 0 && (
         <button

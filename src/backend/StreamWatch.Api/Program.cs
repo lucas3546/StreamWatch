@@ -1,6 +1,5 @@
 using Hangfire;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.Extensions.FileProviders;
 using Serilog;
 using StreamWatch.Api;
 using StreamWatch.Api.Hubs;
