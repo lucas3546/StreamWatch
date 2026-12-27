@@ -1,6 +1,10 @@
 import type { PlaylistVideoItemModel } from "./PlaylistVideoItemModel";
 
+import type { SubtitleTrack } from "./SubtitleTrack";
+
 export interface RoomState {
+  mediaId?: string | null;
+  subtitle?: SubtitleTrack | null;
   id: string;
   title: string;
   category: string;
@@ -22,6 +26,6 @@ export interface RoomState {
 
 export type PlaybackState = Pick<RoomState,
   "id" | "leaderAccountId" | "playlistItemId" | "playbackVersion" | "videoRevision" |
-  "videoUrl" | "videoProvider" | "thumbnailUrl" | "currentVideoTime" |
+  "mediaId" | "subtitle" | "videoUrl" | "videoProvider" | "thumbnailUrl" | "currentVideoTime" |
   "lastLeaderUpdateTime" | "isPaused"
 >;

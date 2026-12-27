@@ -21,6 +21,10 @@ public static class ContentTypeHelper
         { ".oga",  "audio/ogg" },
 
         { ".pdf",  "application/pdf" },
+        { ".srt", "application/x-subrip; charset=utf-8" },
+        { ".vtt", "text/vtt; charset=utf-8" },
+        { ".ass", "text/plain; charset=utf-8" },
+        { ".ssa", "text/plain; charset=utf-8" },
         { ".txt",  "text/plain" },
         { ".html", "text/html" },
         { ".json", "application/json" },

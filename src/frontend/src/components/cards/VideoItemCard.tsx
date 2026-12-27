@@ -4,8 +4,11 @@ import Countdown from "./Countdown";
 import { IoIosPlay } from "react-icons/io";
 import Icon from "../icon/Icon";
 import { getFilename } from "../../utils/fileExtensions";
-import { deleteMedia } from "../../services/storageService";
+import ManageSubtitlesModal from "../modals/ManageSubtitlesModal";
+import { deleteMedia, type Subtitle } from "../../services/storageService";
 interface VideoItemCardProps {
+  subtitle: Subtitle | null;
+  onSubtitleChanged?: () => void;
   id: string;
   fileUrl: string;
   thumbnailUrl: string;
@@ -16,12 +19,13 @@ interface VideoItemCardProps {
 
 export default function VideoItemCard({
   id,
+  subtitle,
+  onSubtitleChanged,
   fileUrl,
   thumbnailUrl,
   size,
   expirestAt,
 }: VideoItemCardProps) {
-  console.log(thumbnailUrl);
   const handleVideoClick = () => {
     window.location.href = fileUrl;
   };
@@ -87,6 +91,11 @@ export default function VideoItemCard({
         </div>
       </div>
 
+      {subtitle && <p className="truncate p-1 text-xs text-neutral-300">
+        CC · {subtitle.label || subtitle.language || subtitle.fileName} · {subtitle.format.toUpperCase()}
+      </p>}
+      {onSubtitleChanged && <ManageSubtitlesModal mediaId={id} title={getFilename(fileUrl)}
+        subtitle={subtitle} onChanged={onSubtitleChanged} />}
       <button
         className="
           w-full mt-2 py-1.5 text-sm

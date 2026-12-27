@@ -1,6 +1,16 @@
 import { api } from "./api";
 
+import type { SubtitleTrack } from "../components/types/SubtitleTrack";
+import type { SubtitleSelection } from "../utils/subtitleFile";
+
+export interface Subtitle extends SubtitleTrack {
+  subtitleId: string;
+  fileName: string;
+  size: number;
+}
+
 export interface Media {
+  subtitle: Subtitle | null;
   mediaId: string;
   fileUrl: string;
   thumbnailUrl: string;
@@ -28,12 +38,12 @@ export interface PresignedUrlResponse {
   url: string;
   httpVerb: string;
   headers: Record<string, string>;
-  mediaId: number;
+  mediaId: string;
   expiresAt: string;
 }
 
 export interface SetUploadedRequest {
-  mediaId: number;
+  mediaId: string;
 }
 
 export async function getOverview(): Promise<StorageOverviewResponse> {
@@ -64,4 +74,17 @@ export async function generatePresigned(
 
 export async function setUploaded(data: SetUploadedRequest): Promise<void> {
   return api.post("/accountstorage/set-uploaded", data).then((res) => res.data);
+}
+
+export async function uploadSubtitle(mediaId: string, selection: SubtitleSelection): Promise<Subtitle> {
+  const form = new FormData();
+  form.append("file", selection.file);
+  if (selection.language) form.append("language", selection.language);
+  if (selection.label) form.append("label", selection.label);
+  const response = await api.post<Subtitle>(`/accountstorage/upload-subtitle/${mediaId}`, form);
+  return response.data;
+}
+
+export async function removeSubtitle(mediaId: string): Promise<void> {
+  await api.delete(`/accountstorage/remove-subtitle/${mediaId}`);
 }

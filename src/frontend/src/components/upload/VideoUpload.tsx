@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { MdOutlineVideoFile } from "react-icons/md";
 
+import SubtitleUpload from "./SubtitleUpload";
+import type { SubtitleSelection } from "../../utils/subtitleFile";
+
 const videoExtension = /\.(mp4|webm|ogg)$/i;
 
 interface VideoUploadProps {
   onFileSelect?: (file: File | null) => void;
   disabled?: boolean;
+  finalized: boolean;
+  subtitle: SubtitleSelection | null | undefined;
+  onSubtitle: (value: SubtitleSelection | null | undefined) => void;
 }
 
-export function VideoUpload({ onFileSelect, disabled }: VideoUploadProps) {
+export function VideoUpload({ onFileSelect, disabled, finalized, subtitle, onSubtitle }: VideoUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState<{ file: File; url: string | null } | null>(null);
   const [previewState, setPreviewState] = useState<"loading" | "ready" | "unavailable">("loading");
@@ -31,6 +37,7 @@ export function VideoUpload({ onFileSelect, disabled }: VideoUploadProps) {
     event.currentTarget.value = "";
     if (!file || disabled) return;
 
+    onSubtitle(undefined);
     const validationError = file.size === 0
       ? "This file is empty. Choose another video."
       : !videoExtension.test(file.name)
@@ -64,13 +71,13 @@ export function VideoUpload({ onFileSelect, disabled }: VideoUploadProps) {
         type="file"
         accept=".mp4,.webm,.ogg"
         onChange={handleFileChange}
-        disabled={disabled}
+        disabled={disabled || finalized}
         className="hidden"
       />
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
-        disabled={disabled}
+        disabled={disabled || finalized}
         className="flex w-full flex-col items-center gap-2 rounded-xl border border-defaultbordercolor bg-neutral-800/60 p-4 text-center transition-colors enabled:cursor-pointer enabled:hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
       >
         {previewUrl && previewState !== "unavailable" ? (
@@ -103,6 +110,14 @@ export function VideoUpload({ onFileSelect, disabled }: VideoUploadProps) {
           {previewState === "loading" ? "Loading preview…" : "Preview unavailable. You can still upload this file."}
         </p>
       )}
+      {selection && <>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={subtitle !== undefined} disabled={disabled || finalized}
+            onChange={e => onSubtitle(e.target.checked ? null : undefined)} />
+          Add subtitles
+        </label>
+        {subtitle !== undefined && <SubtitleUpload value={subtitle} onChange={onSubtitle} disabled={disabled} />}
+      </>}
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
     </div>
   );

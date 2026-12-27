@@ -19,7 +19,6 @@ export default function RoomPage() {
   const room = useRoomStore((state) => state.room);
   const joined = useRoomStore((state) => state.joined);
   const previousConnectionId = useRef<string | null>(null);
-  const isLeader = useRoomStore((state) => state.isLeader);
   const { roomId } = useParams<{ roomId: string }>();
   const userId = useUser().user?.nameid;
   const { connection, reloadConnection } = useSignalR();

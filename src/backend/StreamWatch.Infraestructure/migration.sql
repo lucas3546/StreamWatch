@@ -1,8 +1,18 @@
-﻿CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+﻿DO $EFHistory$
+BEGIN
+    IF pg_catalog.to_regclass('"__EFMigrationsHistory"') IS NULL THEN
+        BEGIN
+            CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
     "MigrationId" character varying(150) NOT NULL,
     "ProductVersion" character varying(32) NOT NULL,
     CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY ("MigrationId")
 );
+        EXCEPTION WHEN duplicate_schema OR duplicate_table OR duplicate_object OR unique_violation THEN
+            NULL;
+        END;
+        PERFORM 1 FROM pg_catalog.pg_class LIMIT 1;
+    END IF;
+END $EFHistory$;
 
 START TRANSACTION;
 
@@ -302,7 +312,48 @@ DO $EF$
 BEGIN
     IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20251228155001_Initial1') THEN
     INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-    VALUES ('20251228155001_Initial1', '9.0.7');
+    VALUES ('20251228155001_Initial1', '11.0.1');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261227201622_AddMediaSubtitles') THEN
+    CREATE TABLE "MediaSubtitles" (
+        "Id" uuid NOT NULL,
+        "MediaId" uuid NOT NULL,
+        "FileName" character varying(128) NOT NULL,
+        "OriginalFileName" character varying(255) NOT NULL,
+        "ContentType" text NOT NULL,
+        "Size" numeric NOT NULL,
+        "Format" integer NOT NULL,
+        "Language" character varying(35),
+        "Label" character varying(80),
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" text,
+        "LastModifiedAt" timestamp with time zone,
+        "LastModifiedBy" text,
+        CONSTRAINT "PK_MediaSubtitles" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_MediaSubtitles_Media_MediaId" FOREIGN KEY ("MediaId") REFERENCES "Media" ("Id") ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261227201622_AddMediaSubtitles') THEN
+    CREATE UNIQUE INDEX "IX_MediaSubtitles_MediaId" ON "MediaSubtitles" ("MediaId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261227201622_AddMediaSubtitles') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261227201622_AddMediaSubtitles', '11.0.1');
     END IF;
 END $EF$;
 COMMIT;

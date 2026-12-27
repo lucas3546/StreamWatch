@@ -121,6 +121,7 @@ public class StreamWatchHub : Hub
         await Groups.AddToGroupAsync(connectionId, roomId);
         var users = await _userSessionService.GetUsersFromRoomAsync(roomId);
 
+        room.Subtitle = await _roomService.GetCurrentSubtitleAsync(room);
         await Clients.Caller.SendAsync("RoomJoined", room,
             users.Select(x => new BasicUserRoomModel(x.UserId, x.UserName, x.ProfilePicName)).ToArray());
     }
@@ -137,7 +138,7 @@ public class StreamWatchHub : Hub
             throw new HubException(result.Error?.Message);
         }
 
-        await BroadcastPlayback(result.Data!);
+        await BroadcastPlayback(result.Data!, changedVideo: true);
     }
 
     [Authorize]
@@ -183,8 +184,9 @@ public class StreamWatchHub : Hub
         }
     }
 
-    private Task BroadcastPlayback(RoomCache room) =>
-        Clients.Group(room.Id.ToString()).SendAsync("RoomVideoStateUpdated", new
+    private Task BroadcastPlayback(RoomCache room, bool changedVideo = false)
+    {
+        var playback = new
         {
             room.Id,
             room.LeaderAccountId,
@@ -196,8 +198,19 @@ public class StreamWatchHub : Hub
             room.ThumbnailUrl,
             room.CurrentVideoTime,
             room.LastLeaderUpdateTime,
-            room.IsPaused
+            room.IsPaused,
+            room.MediaId
+        };
+        // Ordinary timing updates must not overwrite subtitles refreshed during a reconnect.
+        if (!changedVideo) return Clients.Group(room.Id.ToString()).SendAsync("RoomVideoStateUpdated", playback);
+        return Clients.Group(room.Id.ToString()).SendAsync("RoomVideoStateUpdated", new
+        {
+            playback.Id, playback.LeaderAccountId, playback.PlaylistItemId, playback.PlaybackVersion,
+            playback.VideoRevision, playback.VideoUrl, playback.VideoProvider, playback.ThumbnailUrl,
+            playback.CurrentVideoTime, playback.LastLeaderUpdateTime, playback.IsPaused, playback.MediaId,
+            room.Subtitle
         });
+    }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {

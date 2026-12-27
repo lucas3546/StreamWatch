@@ -1,4 +1,5 @@
 export interface PlaylistVideoItemModel {
+  mediaId?: string | null;
   id: string;
   videoUrl: string;
   videoTitle: string;

@@ -10,6 +10,7 @@ temporary user-uploaded media via **S3 providers**.
 ---
 ## Table of Contents
 - [Features](#features)
+- [Video subtitles](#video-subtitles)
 - [Architecture Diagram](#architecture-diagram)
 - [Tech Stack](#tech-stack)
 - [Production Deployment Guide](#production-deployment-guide)
@@ -38,6 +39,55 @@ temporary user-uploaded media via **S3 providers**.
 - Moderation tools for abuse prevention
 
 ---
+## Video subtitles
+
+Choose **Add subtitles** during video upload or use the subtitle action on an existing video in Storage or the room and playlist video picker. Each uploaded video supports one replaceable SubRip (SRT), WebVTT, ASS or SSA file. The default limit is 5 MiB. Uploads in UTF-8, UTF-16, Windows-1252 and ISO-8859-1 are stored as UTF-8. The stored file counts toward account storage and expires with the video after 24 hours. Replacing it does not extend that deadline.
+
+Vidstack displays VTT and parses SRT directly into timed cues. Upload standard SRT timestamps such as `00:00:01,125 --> 00:00:03,456` with blank lines between cues. The subtitle format is retained. Multiline text and basic emphasis are supported, while custom fonts, colors and positioning can vary. For ASS and SSA the player loads JASSUB on demand for positioned text, karaoke and effects. Missing fonts can change the appearance. Embedded attachments and very complex styles are rejected. A bundled fallback font is available. Browsers without the required worker and canvas support use Vidstack's basic rendering, which drops advanced overrides. Native fullscreen and picture-in-picture may omit custom overlays.
+
+Subtitles start enabled. The CC button saves each viewer's preference in that browser. A change to an attachment appears on the next join, reconnect or video selection. Existing cached playlist entries created before this feature need to be added again to associate them with a video ID. YouTube playback is unchanged.
+
+### Account storage API
+
+Use bearer authentication. Complete `POST /v1/AccountStorage/prepare-upload`, the presigned video PUT and `POST /v1/AccountStorage/set-uploaded` first. Only the owner can finalize a pending video or edit subtitles on an uploaded, unexpired video. A failed attachment can be retried using the finalized video GUID.
+
+| Method and route | Behavior |
+|---|---|
+| `POST /v1/AccountStorage/upload-subtitle/{mediaId}` | Multipart form with required `file`, optional `language` (e.g. en-US) and `label`. Returns 200 with the attached or replaced subtitle. |
+| `DELETE /v1/AccountStorage/remove-subtitle/{mediaId}` | Returns 200 even if there was no subtitle. Keeps the video. |
+| `GET /v1/AccountStorage/overview` and `GET /v1/AccountStorage/full-overview/{accountId}` | Each item includes nullable `subtitle`. The latter requires moderation privileges. Total usage includes subtitles. |
+| `DELETE /v1/AccountStorage/remove/{mediaId}` | Removes the video, thumbnail and associated subtitle. |
+
+Example upload and successful response
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -F file=@English.ass -F language=en -F label=English "$API/v1/AccountStorage/upload-subtitle/$MEDIA_ID"
+```
+
+```json
+{
+  "subtitleId": "8d5853ab-32ff-465a-ad17-48d85a97fac6",
+  "fileName": "English.ass",
+  "url": "https://media.example.org/subtitles/922fdc60-1f66-480f-863c-43fd349b655c/def.ass",
+  "format": "ass",
+  "language": "en",
+  "label": "English",
+  "size": 48216
+}
+```
+
+Invalid input and quota failures return 400, missing authentication returns 401, and missing or inaccessible videos return 404. A proxy may reject oversized requests with 413. See the development Swagger UI for request schemas and problem details.
+
+SignalR sends `mediaId` for local playlist items and a nullable `subtitle` containing only `url`, `format`, `language` and `label` in `RoomJoined` and video changes through `RoomVideoStateUpdated`. Timing updates omit the descriptor.
+
+### Subtitle deployment and testing
+
+Apply the updated idempotent PostgreSQL script in step 6 before deploying the API. Set `Storage__MaxSubtitleBytes` for a lower server limit if needed. The picker caps files at 5 MiB. Allow cross-origin GET from the app origin on the public media bucket or CDN. Subtitle URLs, like video URLs, remain accessible to anyone with the link even for private rooms. Serve the Vite worker, WASM (`application/wasm`) and font assets from the app origin. Allow these in the deployment's content security policy.
+
+Hangfire handles deletion and hourly expiry. Configure a two-day bucket expiration rule for the `subtitles/` prefix to recover orphaned objects if job scheduling fails. Keep this longer than the maximum video lifetime.
+
+Run `dotnet test --solution StreamWatch.sln` with .NET 11. Set `STREAMWATCH_TEST_POSTGRES` to a disposable PostgreSQL connection string to run the database lifecycle test in a temporary schema. Run `node --test tests/*.test.mjs` and `npm run build` from `src/frontend`.
+
 ##  Architecture Diagram
 ![](img/archdiagram.png)
 
@@ -159,7 +209,7 @@ Start only the PostgreSQL service:
 
 Apply the schema migration:
 
-`docker exec -i streamwatch-postgres-1 \   psql -U postgres -d pgdb \   < src/backend/StreamWatch.Infraestructure/migration.sql`
+`docker exec -i streamwatch-postgres-1 psql -v ON_ERROR_STOP=1 -U postgres -d pgdb < src/backend/StreamWatch.Infraestructure/migration.sql`
 
 ---
 ### 7. Start all services

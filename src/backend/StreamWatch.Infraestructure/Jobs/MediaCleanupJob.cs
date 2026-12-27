@@ -41,45 +41,18 @@ public class MediaCleanupJob
     [AutomaticRetry(Attempts = 5, DelaysInSeconds = new[] { 10, 30, 60, 60, 60 })]
     public async Task DeleteMedia(Guid mediaId)
     {
-        var media = await _context.Media.FindAsync(mediaId);
+        var media = await _context.Media.Include(x => x.Subtitle)
+            .SingleOrDefaultAsync(x => x.Id == mediaId && x.ExpiresAt <= DateTime.UtcNow);
         if (media == null) return;
 
-        try
+        // Retain the keys for the next Hangfire attempt if any deletion fails.
+        var keys = new[] { media.FileName, media.ThumbnailFileName, media.Subtitle?.FileName };
+        foreach (var key in keys.Distinct())
         {
-
-            if (!string.IsNullOrEmpty(media.FileName))
-            {
-                try
-                {
-                    await _storage.DeleteAsync(media.FileName);
-                }
-                catch (Exception e)
-                {
-                    _logger.LogError(e, "Error deleting file");
-                }
-            }
-                
-
-            if (!string.IsNullOrEmpty(media.ThumbnailFileName))
-            {
-                try
-                {
-                    await _storage.DeleteAsync(media.ThumbnailFileName);
-                }
-                catch (Exception e)
-                {
-                    _logger.LogError(e, "Error deleting file");
-                }
-            }
-
-            _context.Media.Remove(media);
-            await _context.SaveChangesAsync();
-            
+            if (!string.IsNullOrEmpty(key)) await _storage.DeleteAsync(key);
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error deleting media {MediaId}", mediaId);
-            throw;
-        }
+        _context.Media.Remove(media);
+        await _context.SaveChangesAsync();
+        _logger.LogInformation("Removed expired media {MediaId}", mediaId);
     }
 }

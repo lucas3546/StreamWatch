@@ -77,7 +77,7 @@ function CaptionSubmenu() {
   );
 }
 
-export interface RadioProps extends Menu.RadioProps {}
+export type RadioProps = Menu.RadioProps;
 
 function Radio({ children, ...props }: RadioProps) {
   return (

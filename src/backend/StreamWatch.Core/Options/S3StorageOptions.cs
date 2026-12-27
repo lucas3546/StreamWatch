@@ -8,4 +8,5 @@ public class S3StorageOptions
     public string PublicBucket { get; set; } = "";
     public string PublicBaseUrl { get; set; } = "";
     public long LimitUsagePerUser {get; set;} = 0; //
+    public int MaxSubtitleBytes { get; set; } = 5 * 1024 * 1024;
 }

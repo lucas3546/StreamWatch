@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="3.2.2" />
+    <None Include="../../src/backend/StreamWatch.Infraestructure/migration.sql" Link="migration.sql" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../../src/backend/StreamWatch.Api/StreamWatch.Api.csproj" />
+  </ItemGroup>
+</Project>

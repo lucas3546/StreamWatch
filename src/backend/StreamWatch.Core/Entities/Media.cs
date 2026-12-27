@@ -14,4 +14,5 @@ public class Media : BaseAuditableEntity<Guid>
     public string ContentType { get; set; }
     public MediaStatus Status { get; set; }
     public DateTime? ExpiresAt { get; set; }
+    public MediaSubtitle? Subtitle { get; set; }
 }

@@ -35,4 +35,5 @@ public class PlaylistVideoItem
     public string UserName { get; set; }
     [Indexed(Sortable = true)]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public Guid? MediaId { get; set; }
 }

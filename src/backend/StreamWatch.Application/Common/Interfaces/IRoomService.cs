@@ -20,4 +20,5 @@ public interface IRoomService
     Task<Result> RemoveRoom(string roomId);
     Task SendMessageToChatAsync(SendMessageRequest request, string? imageUrl);
     Task SendWhisperToChatAsync(SendMessageRequest request, string? imageUrl, string targetConnectionId);
+    Task<SubtitleTrack?> GetCurrentSubtitleAsync(RoomCache room);
 }

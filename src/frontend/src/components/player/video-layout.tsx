@@ -13,9 +13,10 @@ import LiveBadge from "../badge/LiveBadge";
 
 export interface VideoLayoutProps {
   thumbnails?: string;
+  hasSubtitles?: boolean;
 }
 
-export function VideoLayout({ thumbnails }: VideoLayoutProps) {
+export function VideoLayout({ thumbnails, hasSubtitles }: VideoLayoutProps) {
   const isLeader = useRoomStore((state) => state.isLeader);
   const remote = useMediaRemote();
   const fullscreen = useMediaState("fullscreen");
@@ -41,6 +42,7 @@ export function VideoLayout({ thumbnails }: VideoLayoutProps) {
           <Sliders.Volume />
           <TimeGroup />
           {isLeader && <Sliders.Time thumbnails={thumbnails} />}
+          {hasSubtitles && <Buttons.Caption tooltipPlacement="top" />}
           <Buttons.Chat
             enabled={chatEnabled}
             onToggle={() => setChatEnabled((enabled) => !enabled)}

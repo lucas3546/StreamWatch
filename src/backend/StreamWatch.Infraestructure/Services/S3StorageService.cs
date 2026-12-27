@@ -53,9 +53,7 @@ public class S3StorageService : IStorageService
 
     public Task DeleteAsync(string fileName)
     {
-        var response = _s3.DeleteObjectAsync(_bucketName, fileName);
-
-        return Task.CompletedTask;
+        return _s3.DeleteObjectAsync(_bucketName, fileName);
     }
 
     public async Task<string> GetPresignedUrl(string fileName, string contentType,DateTime expiresAt)

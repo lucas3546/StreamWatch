@@ -13,4 +13,6 @@ public interface IAccountStorageService
     Task<GetStorageOverviewResponse> GetStorageOverview();
     Task<Result> RemoveMedia(Guid mediaId);
     Task<GetUserFullStorageOverviewResponse> GetUserFullStorageOverview(string accountId);
+    Task<Result<SubtitleModel>> UploadSubtitleAsync(UploadSubtitleFileRequest request);
+    Task<Result> RemoveSubtitleAsync(Guid mediaId);
 }

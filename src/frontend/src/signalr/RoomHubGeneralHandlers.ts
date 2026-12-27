@@ -49,7 +49,7 @@ export class RoomHubGeneralHandlers {
 
     const changedVideo = update.videoRevision !== room.videoRevision;
     useRoomStore.setState({
-      room: { ...room, ...update },
+      room: { ...room, ...update, ...(changedVideo && { subtitle: update.subtitle ?? null }) },
       isLeader: update.leaderAccountId === this.userId,
       ...(changedVideo && {
         playerKey: this.connection.connectionId + ":" + update.videoRevision,

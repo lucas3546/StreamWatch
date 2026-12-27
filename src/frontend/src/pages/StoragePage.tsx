@@ -10,6 +10,7 @@ import formatBytes from "../utils/byteFormatter";
 export default function StoragePage() {
   const [videos, setVideos] = useState<StorageOverviewResponse | null>(null);
 
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     const fetchData = async () => {
       const items = await getOverview();
@@ -17,10 +18,10 @@ export default function StoragePage() {
     };
 
     fetchData();
-  }, []);
+  }, [revision]);
 
   const onUploadedVideo = () => {
-    window.location.href = "/storage";
+    setRevision(value => value + 1);
   };
 
   return (
@@ -52,6 +53,8 @@ export default function StoragePage() {
       <div className="grid gap-4 p-5 grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
         {videos?.medias.map((x) => (
           <VideoItemCard
+            subtitle={x.subtitle}
+            onSubtitleChanged={onUploadedVideo}
             id={x.mediaId}
             key={x.mediaId}
             fileUrl={x.fileUrl}

@@ -61,6 +61,7 @@ export default function StorageFromUserModal({
           {storageResp?.medias.map((media) => (
             <>
               <VideoItemCard
+                subtitle={media.subtitle}
                 id={media.mediaId}
                 size={media.size}
                 fileUrl={media.fileUrl}

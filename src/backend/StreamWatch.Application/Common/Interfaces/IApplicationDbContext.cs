@@ -12,4 +12,5 @@ public interface IApplicationDbContext
     DbSet<Ban> Bans { get; }
     DbSet<Report> Reports {get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+    DbSet<MediaSubtitle> MediaSubtitles { get; }
 }

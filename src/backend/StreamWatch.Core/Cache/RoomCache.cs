@@ -47,4 +47,6 @@ public class RoomCache
     public int UsersCount { get; set; }
     [Indexed(CascadeDepth = 1)]
     public List<PlaylistVideoItem> PlaylistVideoItems { get; set; } = new List<PlaylistVideoItem>();
+    public Guid? MediaId { get; set; }
+    public SubtitleTrack? Subtitle { get; set; }
 }

@@ -18,6 +18,7 @@ public class ApplicationDbContext : IdentityDbContext<Account>, IApplicationDbCo
         base.OnModelCreating(modelBuilder);                
         
         modelBuilder.ApplyConfiguration(new NotificationConfiguration());
+        modelBuilder.ApplyConfiguration(new MediaSubtitleConfiguration());
     } 
     
     public DbSet<Friendship> Friendships => Set<Friendship>();
@@ -26,4 +27,5 @@ public class ApplicationDbContext : IdentityDbContext<Account>, IApplicationDbCo
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Notification> Notifications => Set<Notification>();
     
+    public DbSet<MediaSubtitle> MediaSubtitles => Set<MediaSubtitle>();
 }

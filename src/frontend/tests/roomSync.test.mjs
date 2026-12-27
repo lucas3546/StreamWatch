@@ -81,3 +81,17 @@ test("rejoining replaces participants and playlist, and unregister removes only 
   assert.deepEqual(state().playlistItems, []);
   assert.equal(state().playerKey, "second:1");
 });
+
+test("joins refresh subtitles and ordinary playback preserves them", () => {
+  const subtitle = { url: "example.ass", format: "ass", language: "en", label: "English" };
+  hub.emit("RoomJoined", { ...room, subtitle }, []);
+  const key = state().playerKey;
+  hub.emit("RoomVideoStateUpdated", { ...room, playbackVersion: 4 });
+  assert.deepEqual(state().room.subtitle, subtitle);
+  assert.equal(state().playerKey, key);
+  const replacement = { ...subtitle, url: "replacement.ass" };
+  hub.emit("RoomVideoStateUpdated", { ...room, videoRevision: 2, playbackVersion: 5, subtitle: replacement });
+  assert.deepEqual(state().room.subtitle, replacement);
+  hub.emit("RoomVideoStateUpdated", { ...room, videoRevision: 3, playbackVersion: 6, videoProvider: "YouTube" });
+  assert.equal(state().room.subtitle, null);
+});

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Sqids;
 using StreamWatch.Application.Common.Helpers;
@@ -70,12 +71,14 @@ public class RoomService : IRoomService
                 return Result<CreateRoomResponse>.Failure(new ValidationError("MediaId cannon't be null"));
             }
 
-            var media = await _context.Media.FindAsync(request.MediaId);
+            var media = await FindVideoAsync(request.MediaId, _user.Id);
 
             if (media is null)
             {
                 return Result<CreateRoomResponse>.Failure(new ValidationError("Media not found"));
             }
+            room.MediaId = media.Id;
+            room.Subtitle = ToTrack(media.Subtitle);
             room.VideoUrl = _storageService.GetPublicUrl(media.FileName);
             room.ThumbnailUrl = _storageService.GetPublicUrl(media.ThumbnailFileName); ;
             room.VideoProvider = "Local";
@@ -102,6 +105,7 @@ public class RoomService : IRoomService
 
         var playlistItem = new PlaylistVideoItem(room.VideoUrl, videoTitle, room.ThumbnailUrl, room.VideoProvider.ToString(), _user.Id, _user.Name);
 
+        playlistItem.MediaId = room.MediaId;
         room.PlaylistVideoItems.Add(playlistItem);
         room.PlaylistItemId = playlistItem.Id;
 
@@ -148,10 +152,11 @@ public class RoomService : IRoomService
 
         if (request.Provider == RoomVideoProvider.Local)
         {
-            var media = await _context.Media.FindAsync(request.MediaId);
+            var media = await FindVideoAsync(request.MediaId, _user.Id);
 
             if (media is null) return Result<PlaylistVideoItem>.Failure(new NotFoundError("Media not found!"));
 
+            playlistVideoItem.MediaId = media.Id;
             playlistVideoItem.VideoTitle = media.FileName;
             playlistVideoItem.VideoUrl = _storageService.GetPublicUrl(media.FileName);
             playlistVideoItem.ThumbnailUrl = _storageService.GetPublicUrl(media.ThumbnailFileName);
@@ -196,6 +201,14 @@ public class RoomService : IRoomService
         var videoItem = room.PlaylistVideoItems.FirstOrDefault(x => x.Id == request.PlaylistItemId);
 
         if (videoItem is null) return Result<RoomCache>.Failure(new NotFoundError("Playlist item not found"));
+        Media? video = null;
+        if (videoItem.MediaId.HasValue)
+        {
+            video = await FindVideoAsync(videoItem.MediaId, videoItem.AccountId);
+            if (video == null) return Result<RoomCache>.Failure(new NotFoundError("Video is no longer available."));
+        }
+        room.MediaId = videoItem.MediaId;
+        room.Subtitle = ToTrack(video?.Subtitle);
         room.PlaylistItemId = videoItem.Id;
         room.VideoRevision++;
         room.PlaybackVersion++;
@@ -334,5 +347,27 @@ public class RoomService : IRoomService
             isWhisper: isWhisper,
             profilePicUrl: _user.ProfilePicUrl
         );
+    }
+
+    private async Task<Media?> FindVideoAsync(Guid? id, string? owner)
+    {
+        if (id == null || string.IsNullOrEmpty(owner)) return null;
+        var media = await _context.Media.AsNoTracking().Include(x => x.Subtitle)
+            .FirstOrDefaultAsync(x => x.Id == id && x.CreatedBy == owner && x.Status == MediaStatus.Uploaded
+                && (x.ExpiresAt == null || x.ExpiresAt > DateTime.UtcNow));
+        return media != null && ContentTypeHelper.IsVideo(media.FileName) ? media : null;
+    }
+
+    private SubtitleTrack? ToTrack(MediaSubtitle? subtitle) => subtitle == null ? null :
+        new SubtitleTrack(_storageService.GetPublicUrl(subtitle.FileName),
+            subtitle.Format.ToString().ToLowerInvariant(), subtitle.Language, subtitle.Label);
+
+    public async Task<SubtitleTrack?> GetCurrentSubtitleAsync(RoomCache room)
+    {
+        if (room.MediaId == null) return null;
+        var subtitle = await _context.Media.AsNoTracking().Where(x => x.Id == room.MediaId
+            && x.Status == MediaStatus.Uploaded && (x.ExpiresAt == null || x.ExpiresAt > DateTime.UtcNow))
+            .Select(x => x.Subtitle).FirstOrDefaultAsync();
+        return ToTrack(subtitle);
     }
 }

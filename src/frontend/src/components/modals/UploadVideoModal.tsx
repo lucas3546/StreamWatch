@@ -3,7 +3,9 @@ import { VideoUpload } from "../upload/VideoUpload";
 import {
   generatePresigned,
   setUploaded,
+  uploadSubtitle,
 } from "../../services/storageService";
+import type { SubtitleSelection } from "../../utils/subtitleFile";
 import axios from "axios";
 import Icon from "../icon/Icon";
 import { CgSpinnerTwo } from "react-icons/cg";
@@ -31,6 +33,9 @@ export default function UploadVideoModal({
     string[]
   > | null>(null);
   const [generalError, setGeneralError] = useState<string | null>();
+  // Undefined means disabled. Null means the picker is waiting for a file.
+  const [subtitle, setSubtitle] = useState<SubtitleSelection | null>();
+  const [finalizedId, setFinalizedId] = useState<string>();
   const uploading = useRef(false);
   const clearErrors = () => {
     setFieldErrors(null);
@@ -44,13 +49,16 @@ export default function UploadVideoModal({
 
   const handleOpenChange: typeof setIsOpen = (open) => {
     if (uploading.current) return;
+    if (!open && finalizedId) onUploaded?.();
+    setFinalizedId(undefined);
+    setSubtitle(undefined);
     setIsOpen(open);
     setSelectedVideo(null);
     clearErrors();
   };
 
   const handleUpload = async () => {
-    if (!selectedVideo || uploading.current) return;
+    if (!selectedVideo || subtitle === null || uploading.current) return;
 
     uploading.current = true;
     setIsLoading(true);
@@ -59,25 +67,34 @@ export default function UploadVideoModal({
 
     let failureMessage = "Could not prepare the upload. Please try again.";
     try {
-      const upload = await generatePresigned({
-        fileName: selectedVideo.name,
-        size: selectedVideo.size,
-      });
-      if (!upload?.url || !upload.mediaId || upload.httpVerb !== "PUT") {
-        throw new Error("Invalid upload response");
+      let mediaId = finalizedId;
+      if (!mediaId) {
+        const upload = await generatePresigned({
+          fileName: selectedVideo.name,
+          size: selectedVideo.size,
+        });
+        if (!upload?.url || !upload.mediaId || upload.httpVerb !== "PUT") {
+          throw new Error("Invalid upload response");
+        }
+
+        failureMessage = "Could not upload the video to storage. Please try again.";
+        await axios.put(upload.url, selectedVideo, {
+          headers: upload.headers,
+          onUploadProgress: ({ loaded, total }) => {
+            setUploadProgress(Math.min(100, Math.round((loaded / (total || selectedVideo.size)) * 100)));
+          },
+        });
+
+        setUploadProgress(100);
+        failureMessage = "The file reached storage, but the upload could not be finalized.";
+        await setUploaded({ mediaId: upload.mediaId });
+        mediaId = upload.mediaId;
+        setFinalizedId(mediaId);
       }
-
-      failureMessage = "Could not upload the video to storage. Please try again.";
-      await axios.put(upload.url, selectedVideo, {
-        headers: upload.headers,
-        onUploadProgress: ({ loaded, total }) => {
-          setUploadProgress(Math.min(100, Math.round((loaded / (total || selectedVideo.size)) * 100)));
-        },
-      });
-
-      setUploadProgress(100);
-      failureMessage = "The file reached storage, but the upload could not be finalized.";
-      await setUploaded({ mediaId: upload.mediaId });
+      if (subtitle) {
+        failureMessage = "Please try attaching the file again.";
+        await uploadSubtitle(mediaId, subtitle);
+      }
     } catch (error) {
       const problem = error as ProblemDetails | undefined;
       if (problem?.errors && Object.keys(problem.errors).length > 0) {
@@ -92,6 +109,8 @@ export default function UploadVideoModal({
     }
 
     setSelectedVideo(null);
+    setFinalizedId(undefined);
+    setSubtitle(undefined);
     setIsOpen(false);
     onUploaded?.();
   };
@@ -113,10 +132,10 @@ export default function UploadVideoModal({
         <button
           type="button"
           onClick={handleUpload}
-          disabled={!selectedVideo}
+          disabled={!selectedVideo || subtitle === null}
           className="primary-action"
         >
-          Upload
+          {finalizedId ? "Retry subtitles" : "Upload"}
         </button>
       )}
     </>
@@ -136,7 +155,16 @@ export default function UploadVideoModal({
         <h2 className="text-xl">
           Upload video to show in your rooms
         </h2>
-        <VideoUpload onFileSelect={handleFileSelect} disabled={isLoading} />
+        <VideoUpload onFileSelect={handleFileSelect} disabled={isLoading} finalized={!!finalizedId}
+          subtitle={subtitle} onSubtitle={value => { setSubtitle(value); clearErrors(); }} />
+        {finalizedId && !isLoading && (
+          <div role="status" className="text-sm">
+            Your video was uploaded, but the subtitle file could not be attached.
+            <button type="button" className="block mx-auto underline" onClick={() => handleOpenChange(false)}>
+              Finish without subtitles
+            </button>
+          </div>
+        )}
         {isLoading && (
           <div className="w-full bg-neutral-700 rounded-full h-3 mt-2">
             <div
@@ -148,7 +176,7 @@ export default function UploadVideoModal({
 
         {isLoading && (
           <p className="text-sm mt-1 text-neutral-300">
-            {uploadProgress < 100
+            {finalizedId ? "Uploading subtitles…" : uploadProgress < 100
               ? `Uploading... ${uploadProgress}%`
               : "Finalizing upload..."}
           </p>

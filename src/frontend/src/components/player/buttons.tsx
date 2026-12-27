@@ -95,7 +95,7 @@ export function Caption({ tooltipPlacement }: MediaButtonProps) {
         </CaptionButton>
       </Tooltip.Trigger>
       <Tooltip.Content className={tooltipClass} placement={tooltipPlacement}>
-        {isOn ? "Closed-Captions Off" : "Closed-Captions On"}
+        {isOn ? "Disable subtitles" : "Enable subtitles"}
       </Tooltip.Content>
     </Tooltip.Root>
   );

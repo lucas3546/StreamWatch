@@ -2,7 +2,7 @@ import { IoIosRadio } from "react-icons/io";
 import Icon from "../icon/Icon";
 import { GiHamburgerMenu } from "react-icons/gi";
 import { type Dispatch, type SetStateAction } from "react";
-import { Link, useLocation, useParams, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import NotificationMenu from "./notifications/NotificationMenu";
 import { useUser } from "../../contexts/UserContext";
 import ReportsMenu from "./notifications/ReportsMenu";
@@ -12,9 +12,6 @@ interface NavbarProps {
 }
 
 export default function Navbar({ setSidebarOpen }: NavbarProps) {
-  const { pathname } = useLocation();
-  const { categoryName } = useParams();
-  const page = categoryName || (pathname.startsWith("/rooms/create") ? "rooms/create" : pathname.split("/")[1]) || "home";
   const navigate = useNavigate();
   const { user } = useUser();
 

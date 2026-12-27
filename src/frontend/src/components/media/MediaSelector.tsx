@@ -3,6 +3,7 @@ import {
   getOverview,
   type StorageResponse,
 } from "../../services/storageService";
+import ManageSubtitlesModal from "../modals/ManageSubtitlesModal";
 import UploadVideoModal from "../modals/UploadVideoModal";
 import { getFilename } from "../../utils/fileExtensions";
 import Icon from "../icon/Icon";
@@ -45,23 +46,27 @@ export default function MediaSelector({ media, setMedia }: MediaSelectorProps) {
         medias.medias.map((item) => (
           <div
             key={item.mediaId}
-            onClick={() => setMedia(item.mediaId)}
             className={`flex items-center gap-2 px-3 py-2 cursor-pointer
               hover:bg-neutral-700
               ${media === item.mediaId ? "bg-primary border-2 border-white" : ""}`}
           >
-            {media === item.mediaId && <p>•</p>}
+            <button type="button" onClick={() => setMedia(item.mediaId)}
+              aria-pressed={media === item.mediaId} className="flex min-w-0 flex-1 items-center gap-2 cursor-pointer">
+              {media === item.mediaId && <span>•</span>}
 
-            <img
-              src={item.thumbnailUrl || "/nopreview.jpg"}
-              alt=""
-              onError={(e) => {
-                if (e.currentTarget.getAttribute("src") === "/nopreview.jpg") return;
-                e.currentTarget.src = "/nopreview.jpg";
-              }}
-              className="w-8 h-8 shrink-0 object-cover rounded"
-            />
-            <span>{getFilename(item.fileUrl)}</span>
+              <img
+                src={item.thumbnailUrl || "/nopreview.jpg"}
+                alt=""
+                onError={(e) => {
+                  if (e.currentTarget.getAttribute("src") === "/nopreview.jpg") return;
+                  e.currentTarget.src = "/nopreview.jpg";
+                }}
+                className="w-8 h-8 shrink-0 object-cover rounded"
+              />
+              <span className="truncate">{getFilename(item.fileUrl)}</span>
+            </button>
+            <ManageSubtitlesModal mediaId={item.mediaId} title={getFilename(item.fileUrl)}
+              subtitle={item.subtitle} onChanged={() => setNewVideoUploaded(value => !value)} />
           </div>
         ))
       ) : (
