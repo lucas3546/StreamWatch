@@ -4,18 +4,21 @@
 @import "@fontsource-variable/manrope/index.css";
 
 @theme {
-    --color-basecolor: #060809;
-    --color-semibackground: #101416;
-    --color-defaultbordercolor: #242b2d;
+    --color-navigation: var(--color-neutral-800);
+    --color-navigation-hover: var(--color-neutral-700);
+    --color-navigation-selected: var(--color-neutral-600);
+    --color-basecolor: #181819;
+    --color-semibackground: #202022;
+    --color-defaultbordercolor: #38383b;
     --color-neutral-950: var(--color-basecolor);
     --color-neutral-900: var(--color-semibackground);
-    --color-neutral-800: #191f22;
-    --color-neutral-700: #2c3538;
-    --color-neutral-600: #444f53;
-    --color-neutral-500: #859396;
-    --color-neutral-400: #aab7ba;
-    --color-neutral-300: #ced7d9;
-    --color-neutral-200: #e3eaeb;
+    --color-neutral-800: #29292c;
+    --color-neutral-700: #363639;
+    --color-neutral-600: #48484d;
+    --color-neutral-500: #919195;
+    --color-neutral-400: #b6b6bb;
+    --color-neutral-300: #d4d4d8;
+    --color-neutral-200: #e4e4e7;
     --color-accent: #ff4093;
     --color-primary: #c50961;
     --color-primary-hover: #d7106b;
@@ -61,12 +64,28 @@
 @layer components {
     .wordmark {
         font-family: "Manrope Variable", sans-serif;
-        @apply font-extrabold tracking-[-0.045em] text-white;
+        @apply font-extrabold tracking-[-0.045em] text-neutral-100;
+    }
+
+    .app-layout {
+        @apply bg-navigation;
+    }
+
+    .navigation-surface {
+        @apply bg-navigation text-neutral-200;
+    }
+
+    .navigation-surface + main {
+        @apply bg-basecolor;
+    }
+
+    .sidebar-open + main {
+        @apply md:rounded-tl-2xl;
     }
 
     .current-page {
-        @apply text-accent font-mono text-xs sm:text-sm;
-        text-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 45%, transparent);
+        @apply text-neutral-200 font-mono font-semibold text-xs sm:text-sm;
+        text-shadow: 0 0 6px rgb(255 255 255 / 45%);
     }
 
     .primary-action {
@@ -75,11 +94,43 @@
             hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed;
     }
 
+    .sidebar-link,
+    .room-tab {
+        @apply cursor-pointer text-sm font-medium transition-colors hover:bg-navigation-hover;
+    }
+
+    .sidebar-link[aria-current="page"],
+    .room-tab[aria-pressed="true"] {
+        @apply bg-navigation-selected text-neutral-100 font-semibold;
+    }
+
+    .room-tab {
+        @apply flex-1 px-4 py-2;
+    }
+
+    /* Keep light text readable on the darker chat bubbles and controls. */
+    .room-sidebar {
+        --color-neutral-800: var(--color-navigation-hover);
+        --color-gray-400: var(--color-neutral-300);
+    }
+
     .sidebar-link {
         @apply mx-2 my-1 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl px-3 py-2.5
-            text-left text-sm font-medium text-neutral-300 cursor-pointer select-none
-            transition-colors hover:bg-neutral-800 hover:text-white;
+            text-left select-none;
     }
 }
 
+@layer utilities {
+    .room-sidebar .text-center {
+        @apply text-neutral-200;
+    }
 
+    .room-sidebar li.bg-neutral-800 {
+        @apply bg-semibackground;
+    }
+
+    .room-sidebar .bg-neutral-700,
+    .room-sidebar li button:hover {
+        @apply text-white;
+    }
+}

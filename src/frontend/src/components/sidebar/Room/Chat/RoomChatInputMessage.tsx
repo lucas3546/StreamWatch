@@ -190,36 +190,29 @@ export default function RoomChatInputMessage({
       )}
 
       {selectedMessage && (
-        <div className="mx-2 p-1 rounded-lg bg-neutral-800 border border-defaultbordercolor">
-          <div className="flex justify-between items-center gap-1">
-            <div className="flex items-center gap-2">
-              <div className="">
-                <Icon icon={LiaReplySolid} size={16} />
-              </div>
-              <div className="overflow-hidden">
-                <div className="text-xs text-gray-400 font-medium">
-                  Reply to
-                </div>
-                <div className="text-sm text-white truncate max-w-[180px]">
-                  <span className="font-semibold">
-                    {selectedMessage.userName}:
-                  </span>
-                  <span className="text-gray-300 truncate">
-                    {selectedMessage.content}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => setSelectedMessage(undefined)}
-              className="p-1 rounded bg-red-600 hover:bg-red-700 cursor-pointer"
-            >
-              <Icon icon={IoIosCloseCircle} />
-            </button>
+        <div className="mx-2 flex items-start gap-2 rounded-md border-l-2 border-neutral-500 bg-neutral-900/70 px-2 py-1.5">
+          <span className="mt-0.5 shrink-0 text-neutral-400" aria-hidden="true">
+            <Icon icon={LiaReplySolid} size={16} />
+          </span>
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="truncate font-medium text-neutral-200">
+              Replying to {selectedMessage.userName}
+            </p>
+            <p className="mt-0.5 truncate text-neutral-400">
+              {selectedMessage.content || "Image attachment"}
+            </p>
           </div>
+          <button
+            type="button"
+            aria-label="Cancel reply"
+            onClick={() => setSelectedMessage(undefined)}
+            className="shrink-0 cursor-pointer rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white"
+          >
+            <Icon icon={IoIosCloseCircle} />
+          </button>
         </div>
       )}
-      <div className="flex items-center gap-1 mt-2 py-2 px-1 relative">
+      <div className="relative mt-2 flex h-12 shrink-0 items-center gap-1 bg-neutral-900 px-1 md:mt-0 md:bg-navigation">
         <div className="relative flex-1 max-w-[65%]">
           {whisperSuggestions.length > 0 && (
             <div className="absolute bottom-full mb-1 w-full bg-neutral-900 border border-neutral-700 rounded-md shadow-lg z-50">
@@ -240,7 +233,7 @@ export default function RoomChatInputMessage({
           )}
 
           <input
-            className="w-full rounded bg-neutral-800 text-white px-2 py-1"
+            className="h-8 w-full rounded bg-neutral-800 px-2 text-white"
             minLength={1}
             maxLength={500}
             placeholder="Send a message.."

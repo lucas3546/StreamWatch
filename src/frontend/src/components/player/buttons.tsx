@@ -1,3 +1,4 @@
+import { LuMessageCircleMore, LuMessageCircleOff } from "react-icons/lu";
 import {
   CaptionButton,
   FullscreenButton,
@@ -28,7 +29,7 @@ export interface MediaButtonProps {
 }
 
 export const buttonClass =
-  "group ring-media-focus relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md outline-none ring-inset hover:bg-white/20 data-[focus]:ring-4";
+  "group ring-media-focus relative inline-flex h-10 w-10 cursor-pointer items-center justify-center shrink-0 rounded-full outline-none ring-inset hover:bg-white/10 focus-visible:ring-2 motion-safe:transition-colors";
 
 export const tooltipClass =
   "animate-out fade-out slide-out-to-bottom-2 data-[visible]:animate-in data-[visible]:fade-in data-[visible]:slide-in-from-bottom-4 z-10 rounded-sm bg-black/90 px-2 py-0.5 text-sm font-medium text-white parent-data-[open]:hidden";
@@ -115,6 +116,34 @@ export function PIP({ tooltipPlacement }: MediaButtonProps) {
       </Tooltip.Trigger>
       <Tooltip.Content className={tooltipClass} placement={tooltipPlacement}>
         {isActive ? "Exit PIP" : "Enter PIP"}
+      </Tooltip.Content>
+    </Tooltip.Root>
+  );
+}
+
+interface ChatButtonProps {
+  enabled: boolean;
+  onToggle: () => void;
+}
+
+export function Chat({ enabled, onToggle }: ChatButtonProps) {
+  const ChatIcon = enabled ? LuMessageCircleMore : LuMessageCircleOff;
+
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button
+          type="button"
+          aria-label="Floating chat in fullscreen"
+          aria-pressed={enabled}
+          onClick={onToggle}
+          className={`${buttonClass} ml-auto aria-pressed:bg-white/15 aria-pressed:hover:bg-white/25 aria-[pressed=false]:text-neutral-400`}
+        >
+          <ChatIcon size={20} aria-hidden />
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Content className={tooltipClass} placement="top end">
+        {enabled ? "Hide" : "Show"} floating chat in fullscreen
       </Tooltip.Content>
     </Tooltip.Root>
   );

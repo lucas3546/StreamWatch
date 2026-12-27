@@ -7,23 +7,18 @@ import ReportModal from "../../../modals/ReportModal";
 import { IoMdFlag } from "react-icons/io";
 interface RoomChatMessageProps {
   msg: RoomChatMessageType;
+  replyMessage?: RoomChatMessageType;
   profilePicUrl?: string;
   onSelectedMessage: (id: string, userName: string, text: string) => void;
 }
 
 export default function RoomChatMessage({
   msg,
+  replyMessage,
   profilePicUrl,
   onSelectedMessage,
 }: RoomChatMessageProps) {
   const navigate = useNavigate();
-  const replyEl = msg.replyToMessageId
-    ? document.getElementById(`msg-${msg.replyToMessageId}`)
-    : null;
-
-  const replyUser = replyEl?.getAttribute("data-user");
-  const replyText = replyEl?.getAttribute("data-text");
-
   const onReplyClicked = () => {
     {
       const el = document.getElementById(`msg-${msg.replyToMessageId}`);
@@ -42,8 +37,6 @@ export default function RoomChatMessage({
     <div
       id={`msg-${msg.id}`}
       key={msg.id}
-      data-user={msg.userName ?? "Unknown"}
-      data-text={msg.text ? msg.text.slice(0, 50) : "Message"}
       className={`flex gap-1 ${!msg.isNotification && msg.fromMe ? "flex-row-reverse" : "flex-row"}`}
     >
       {msg.isNotification ? (
@@ -64,43 +57,12 @@ export default function RoomChatMessage({
             </div>
           )}
 
-          <div
-            className={`max-w-[80%] px-3 py-1 text-sm rounded-lg break-words whitespace-pre-wrap overflow-hidden ${
-              msg.fromMe
-                ? "bg-zinc-700 text-white"
-                : msg.isWhisper
-                  ? "bg-neutral-800 text-white border-1 border-yellow-400 "
-                  : "bg-neutral-800 text-white"
-            }`}
-          >
-            {msg.replyToMessageId && (
-              <div
-                className="
-                  mb-1 cursor-pointer
-                  rounded-md
-                  bg-neutral-900/70
-                  border-l-2 border-neutral-500
-                  px-2 py-1
-                  text-xs
-                  hover:bg-neutral-900
-                  transition-colors
-                "
-                onClick={() => onReplyClicked()}
-              >
-                <p className="text-neutral-200 font-medium truncate leading-tight">
-                  {replyUser ?? "Unknown"}
-                </p>
-                <p className="text-neutral-400 truncate leading-tight">
-                  {replyText ?? "Message"}
-                </p>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex flex-col">
+          <div className="flex min-w-0 max-w-[80%] flex-col text-sm text-neutral-100">
+            <div className={`flex min-w-0 items-center gap-2 ${msg.fromMe ? "justify-end text-right" : ""}`}>
+              <div className={`flex min-w-0 flex-col ${msg.fromMe ? "items-end" : ""}`}>
                 <div className="flex items-center gap-1">
                   <p
-                    className={`${getUsernameColor(msg.userName)} truncate max-w-[120px] ${!msg.fromMe && "cursor-pointer hover:underline"}`}
+                    className={`${getUsernameColor(msg.userName)} truncate max-w-[120px] text-xs font-semibold ${!msg.fromMe && "cursor-pointer hover:underline"}`}
                     title={msg.userName}
                     onClick={() =>
                       !msg.fromMe && navigate(`/profile/${msg.userId}`)
@@ -113,31 +75,53 @@ export default function RoomChatMessage({
                     <img
                       src={`/flags2/${msg.countryCode.toUpperCase()}.svg`}
                       title={msg.countryName}
-                      className="flex-shrink-0 w-4 h-3 object-cover"
+                      alt={msg.countryName ?? msg.countryCode}
+                      className="size-3.5 shrink-0 rounded-full object-cover object-center"
                     />
                   )}
                 </div>
 
                 {msg.isWhisper && !msg.fromMe && (
-                  <p className="text-[10px] text-gray-400">whisper to you</p>
+                  <p className="text-[10px] text-amber-200/80">whisper to you</p>
                 )}
 
                 {msg.isWhisper && msg.fromMe && (
-                  <p className="text-[10px] text-gray-400">
+                  <p className="text-[10px] text-amber-200/80">
                     you whispered this to another user
                   </p>
                 )}
               </div>
             </div>
 
+            {msg.replyToMessageId && (
+              <button
+                type="button"
+                disabled={!replyMessage}
+                onClick={onReplyClicked}
+                className="my-1 flex min-w-0 items-start gap-1.5 rounded-md border-l-2 border-neutral-500 bg-neutral-900/70 px-2 py-1.5 text-left text-xs enabled:cursor-pointer enabled:hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <LiaReplySolid aria-hidden="true" className="mt-0.5 shrink-0 text-neutral-400" />
+                <span className="block min-w-0">
+                  <span className="block truncate font-medium text-neutral-200">
+                    {replyMessage ? `Reply to ${replyMessage.userName}` : "Original message unavailable"}
+                  </span>
+                  {replyMessage && (
+                    <span className="mt-0.5 block truncate text-neutral-400">
+                      {replyMessage.text || (replyMessage.image ? "Image attachment" : "Message")}
+                    </span>
+                  )}
+                </span>
+              </button>
+            )}
+
             {msg.image && (
               <img
                 src={msg.image}
-                className="rounded-md mt-1 max-w-full h-auto object-contain"
+                className="mt-1 block h-auto max-w-full self-start rounded-md object-contain"
               />
             )}
 
-            <p className="break-words whitespace-pre-wrap">{msg.text}</p>
+            <p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{msg.text}</p>
           </div>
 
           {msg.fromMe && (

@@ -7,7 +7,7 @@ import {
 import "./player.css";
 import { VideoLayout } from "./video-layout";
 import type { RoomState } from "../types/RoomState";
-import { useEffect, type RefObject } from "react";
+import { useEffect, type PointerEvent, type RefObject } from "react";
 import { useRoomStore } from "../../stores/roomStore";
 
 interface VideoPlayerProps {
@@ -58,6 +58,15 @@ export default function VideoPlayer({
     }
   }, [player, playerKey, roomState.videoUrl]);
 
+  const showControlsOnMouseMove = (event: PointerEvent) => {
+    const media = player.current;
+    if (event.pointerType !== "mouse" || !media) return;
+
+    // Vidstack's idle tracking skips mouse movement while paused.
+    media.controls.show(0, event.nativeEvent);
+    if (!media.state.paused) media.controls.hide(undefined, event.nativeEvent);
+  };
+
   const hideControls = () => {
     player.current?.controls.hide();
   };
@@ -77,6 +86,7 @@ export default function VideoPlayer({
       onPause={onPause}
       onError={onError}
       onEnded={onEnded}
+      onPointerMove={showControlsOnMouseMove}
       onMouseLeave={hideControls}
       onTextTrackChange={() => console.log(player.current?.state.textTrack)}
       className="h-full w-full object-contain"

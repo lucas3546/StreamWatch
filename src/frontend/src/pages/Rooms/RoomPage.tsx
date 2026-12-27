@@ -80,8 +80,8 @@ export default function RoomPage() {
   return (
     <>
       <div className="flex flex-col sm:flex-row w-full h-[calc(100vh-56px)] overflow-hidden">
-        <div className="flex-1 min-w-0 flex flex-col">
-          <div className="flex-1 min-h-0 overflow-hidden flex justify-center">
+        <div className="flex-1 min-w-0 flex flex-col md:bg-navigation">
+          <div className="flex-1 min-h-0 overflow-hidden flex justify-center bg-basecolor md:rounded-2xl">
             <div className="aspect-video w-full max-h-full min-w-0">
               {!joined && <p role="status" className="text-center text-yellow-400">Syncing…</p>}
               {room && joined && (
@@ -96,12 +96,12 @@ export default function RoomPage() {
             </div>
             
           </div>
-          {isLeader && (
+          {/*isLeader && (
             <p className="hidden md:block text-xs text-yellow-500 text-center select-none">
               ★ You are the leader of this room ★
             </p>
-          )}
-          <div className="w-full h-auto md:h-16 shrink-0">
+          )*/}
+          <div className="w-full shrink-0 md:h-12">
             <RoomBottomBar />
           </div>
         </div>

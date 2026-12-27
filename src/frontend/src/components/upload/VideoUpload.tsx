@@ -1,98 +1,109 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { MdOutlineVideoFile } from "react-icons/md";
+
+const videoExtension = /\.(mp4|webm|ogg)$/i;
 
 interface VideoUploadProps {
-  onFileSelect?: (file: File) => void;
+  onFileSelect?: (file: File | null) => void;
+  disabled?: boolean;
 }
 
-export function VideoUpload({ onFileSelect }: VideoUploadProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
+export function VideoUpload({ onFileSelect, disabled }: VideoUploadProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [selection, setSelection] = useState<{ file: File; url: string | null } | null>(null);
+  const [previewState, setPreviewState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [error, setError] = useState<string | null>(null);
+  const previewUrl = selection?.url;
 
-  const handleClick = () => {
-    inputRef.current?.click();
-  };
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setFileName(file.name);
+  useEffect(() => {
+    if (!previewUrl || previewState !== "loading") return;
+    const timeout = window.setTimeout(() => setPreviewState("unavailable"), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [previewUrl, previewState]);
 
-      const url = URL.createObjectURL(file);
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || disabled) return;
 
-      // Creamos un elemento <video> oculto para capturar el primer frame
-      const video = document.createElement("video");
-      video.src = url;
-      video.crossOrigin = "anonymous";
-      video.muted = true;
-      video.playsInline = true;
+    const validationError = file.size === 0
+      ? "This file is empty. Choose another video."
+      : !videoExtension.test(file.name)
+        ? "Choose an MP4, WebM, or Ogg video."
+        : null;
 
-      video.addEventListener("loadeddata", () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const imageUrl = canvas.toDataURL("image/png");
-          setPreviewImage(imageUrl);
-        }
-        URL.revokeObjectURL(url); // liberar memoria
-      });
-
-      onFileSelect?.(file);
+    setError(validationError);
+    if (validationError) {
+      setSelection(null);
+      onFileSelect?.(null);
+      return;
     }
+
+    let url: string | null = null;
+    try {
+      url = URL.createObjectURL(file);
+    } catch {
+      // Preview availability does not determine whether storage accepts the file.
+      setPreviewState("unavailable");
+    }
+
+    setSelection({ file, url });
+    if (url) setPreviewState("loading");
+    onFileSelect?.(file);
   };
 
   return (
-    <div className="w-full max-w-md mx-auto">
+    <div className="mx-auto w-full max-w-md space-y-2">
       <input
         ref={inputRef}
         type="file"
-        accept="video/*"
+        accept=".mp4,.webm,.ogg"
         onChange={handleFileChange}
+        disabled={disabled}
         className="hidden"
       />
-
-      <div
-        onClick={handleClick}
-        className="cursor-pointer border-2 border-dashed border-gray-400 rounded-2xl p-6 flex flex-col items-center justify-center text-center hover:bg-gray-50 transition"
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        disabled={disabled}
+        className="flex w-full flex-col items-center gap-2 rounded-xl border border-defaultbordercolor bg-neutral-800/60 p-4 text-center transition-colors enabled:cursor-pointer enabled:hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
       >
-        {previewImage ? (
-          <div className="w-full h-full">
-            <img
-              src={previewImage}
-              alt="Preview"
-              className="w-full rounded-xl shadow-md max-h-[50vh]"
-            />
-            <p className="mt-2 text-sm text-gray-600 truncate">{fileName}</p>
-          </div>
+        {previewUrl && previewState !== "unavailable" ? (
+          <video
+            key={previewUrl}
+            src={previewUrl}
+            preload="auto"
+            muted
+            playsInline
+            aria-hidden="true"
+            onLoadedData={() => setPreviewState("ready")}
+            onError={() => setPreviewState("unavailable")}
+            className="pointer-events-none max-h-48 w-full rounded-lg bg-black object-contain"
+          />
         ) : (
-          <>
-            {/* Ícono simple con SVG */}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-10 w-10 text-gray-500"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M7 16V4m0 0L3 8m4-4l4 4M17 8h4M3 12h18m-6 8V12"
-              />
-            </svg>
-
-            <p className="mt-2 text-gray-600">Click here to upload the video</p>
-            <p className="text-xs text-gray-400">
-              (Accepted formats: .mp4, .avi, .mkv)
-            </p>
-          </>
+          <MdOutlineVideoFile aria-hidden="true" className="size-8 text-neutral-300" />
         )}
-      </div>
+        {selection && (
+          <span className="w-full truncate text-sm font-medium text-white" title={selection.file.name}>
+            {selection.file.name}
+          </span>
+        )}
+        <span className="text-sm font-semibold text-white">
+          {selection ? "Choose a different video" : "Choose a video"}
+        </span>
+        {!selection && <span className="text-xs text-neutral-400">MP4, WebM, or Ogg</span>}
+      </button>
+      {selection && previewState !== "ready" && (
+        <p role="status" className="text-xs text-neutral-400">
+          {previewState === "loading" ? "Loading preview…" : "Preview unavailable. You can still upload this file."}
+        </p>
+      )}
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
     </div>
   );
 }

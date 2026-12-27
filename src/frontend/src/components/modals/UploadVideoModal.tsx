@@ -1,10 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { VideoUpload } from "../upload/VideoUpload";
 import {
   generatePresigned,
   setUploaded,
-  type GeneratePresigned,
-  type SetUploadedRequest,
 } from "../../services/storageService";
 import axios from "axios";
 import Icon from "../icon/Icon";
@@ -33,67 +31,69 @@ export default function UploadVideoModal({
     string[]
   > | null>(null);
   const [generalError, setGeneralError] = useState<string | null>();
-  const handleFileSelect = (file: File) => {
-    setSelectedVideo(file);
+  const uploading = useRef(false);
+  const clearErrors = () => {
+    setFieldErrors(null);
+    setGeneralError(null);
   };
 
-  const handleUpload = async (event: React.MouseEvent<HTMLButtonElement>) => {
-    event?.preventDefault();
-    console.log(selectedVideo);
-    if (selectedVideo === null) return;
+  const handleFileSelect = (file: File | null) => {
+    setSelectedVideo(file);
+    clearErrors();
+  };
 
+  const handleOpenChange: typeof setIsOpen = (open) => {
+    if (uploading.current) return;
+    setIsOpen(open);
+    setSelectedVideo(null);
+    clearErrors();
+  };
+
+  const handleUpload = async () => {
+    if (!selectedVideo || uploading.current) return;
+
+    uploading.current = true;
     setIsLoading(true);
+    setUploadProgress(0);
+    clearErrors();
 
-    const generatePresignedRequest: GeneratePresigned = {
-      fileName: selectedVideo.name,
-      size: selectedVideo.size,
-    };
-
-    let presignedResponse;
-
+    let failureMessage = "Could not prepare the upload. Please try again.";
     try {
-      presignedResponse = await generatePresigned(generatePresignedRequest);
-    } catch (err) {
-      const problem = err as ProblemDetails;
-      if (problem.errors) {
-        setFieldErrors(problem.errors);
-        return;
+      const upload = await generatePresigned({
+        fileName: selectedVideo.name,
+        size: selectedVideo.size,
+      });
+      if (!upload?.url || !upload.mediaId || upload.httpVerb !== "PUT") {
+        throw new Error("Invalid upload response");
       }
-    }
 
-    try {
-      if (!presignedResponse) return;
-      const response = await axios.put(presignedResponse.url, selectedVideo, {
-        headers: {
-          "Content-Type": "video/mp4",
-        },
-        onUploadProgress: (progressEvent) => {
-          const percent = Math.round(
-            (progressEvent.loaded * 100) / (progressEvent.total ?? 1),
-          );
-          setUploadProgress(percent);
+      failureMessage = "Could not upload the video to storage. Please try again.";
+      await axios.put(upload.url, selectedVideo, {
+        headers: upload.headers,
+        onUploadProgress: ({ loaded, total }) => {
+          setUploadProgress(Math.min(100, Math.round((loaded / (total || selectedVideo.size)) * 100)));
         },
       });
 
-      console.log("Upload de video a S3 completo:", response.status);
-
-      const request: SetUploadedRequest = {
-        mediaId: presignedResponse.mediaId,
-      };
-
-      await setUploaded(request);
-
-      setIsLoading(false);
-      setIsOpen(false);
-      if (onUploaded !== undefined) onUploaded();
-    } catch (err) {
-      console.error("Error subiendo video:", err);
-      setGeneralError(
-        "Some error has ocurred with the storage provider when trying to upload the file",
-      );
+      setUploadProgress(100);
+      failureMessage = "The file reached storage, but the upload could not be finalized.";
+      await setUploaded({ mediaId: upload.mediaId });
+    } catch (error) {
+      const problem = error as ProblemDetails | undefined;
+      if (problem?.errors && Object.keys(problem.errors).length > 0) {
+        setFieldErrors(problem.errors);
+      } else {
+        setGeneralError(problem?.detail || failureMessage);
+      }
+      return;
     } finally {
+      uploading.current = false;
       setIsLoading(false);
     }
+
+    setSelectedVideo(null);
+    setIsOpen(false);
+    onUploaded?.();
   };
 
   const footerButtons = (
@@ -111,8 +111,10 @@ export default function UploadVideoModal({
         </button>
       ) : (
         <button
+          type="button"
           onClick={handleUpload}
-          className="bg-gray-700 hover:bg-gray-500 cursor-pointer py-2 px-3 rounded-2xl"
+          disabled={!selectedVideo}
+          className="primary-action"
         >
           Upload
         </button>
@@ -127,14 +129,14 @@ export default function UploadVideoModal({
       openButtonClassname={openButtonClassname}
       openButtonContent={openButtonContent}
       footerButtons={footerButtons}
-      setIsOpen={setIsOpen}
+      setIsOpen={handleOpenChange}
       isOpen={isOpen}
     >
       <>
         <h2 className="text-xl">
           Upload video to show in your rooms
         </h2>
-        <VideoUpload onFileSelect={handleFileSelect} />
+        <VideoUpload onFileSelect={handleFileSelect} disabled={isLoading} />
         {isLoading && (
           <div className="w-full bg-neutral-700 rounded-full h-3 mt-2">
             <div
@@ -153,7 +155,7 @@ export default function UploadVideoModal({
         )}
         <FieldErrorList errors={fieldErrors}></FieldErrorList>
         {generalError && (
-          <p className="text-red-600 text-center mb-2">{generalError}</p>
+          <p role="alert" className="mb-2 text-center text-sm text-red-400">{generalError}</p>
         )}
       </>
     </BaseModal>

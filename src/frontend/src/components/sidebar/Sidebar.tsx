@@ -32,10 +32,10 @@ export default function Sidebar({
         />
       )}
       <aside
-        className={`h-[100dvh] md:h-[calc(100vh-56px)] flex flex-col bg-basecolor border-defaultbordercolor border-r-1
+        className={`h-[100dvh] md:h-[calc(100vh-56px)] flex flex-col navigation-surface shrink-0
               transition-normal duration-50 overflow-y-auto z-50
               fixed top-0 left-0 md:static md:top-auto md:left-auto items-center
-              ${sidebarIsOpen ? "w-56" : "w-0"}
+              ${sidebarIsOpen ? "w-56 sidebar-open" : "w-0"}
             `}
       >
         <h1
@@ -45,8 +45,6 @@ export default function Sidebar({
           <span className="wordmark text-2xl">StreamWatch</span>
         </h1>
 
-
-        <div className="md:hidden border-t-1 border-defaultbordercolor w-full"></div>
         <div className="w-full">
           <SidebarItemLink
             icon={BiSolidHome}
@@ -58,14 +56,10 @@ export default function Sidebar({
             label="Trending"
             href="/trending"
           ></SidebarItemLink>
-          <div className="border-t-1 border-defaultbordercolor"></div>{" "}
-          {/* Divider */}
           <SidebarDropdown icon={BiSolidCategory} label="Categories">
             <SidebarCategoriesItems></SidebarCategoriesItems>
           </SidebarDropdown>
         </div>
-        {/* Divider */}
-        <div className="border-t-1 border-defaultbordercolor w-full"></div>
         {user && (
           <>
             <SidebarItemLink
@@ -87,7 +81,7 @@ export default function Sidebar({
             href="/reports"
           ></SidebarItemLink>
         )}
-        <div className="mt-auto w-full border-t-1 border-t-defaultbordercolor">
+        <div className="mt-auto w-full">
           
           {user ? (
             <>

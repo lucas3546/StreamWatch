@@ -27,12 +27,12 @@ export default function Navbar({ setSidebarOpen }: NavbarProps) {
   };
 
   return (
-    <div className="bg-basecolor/95 px-2 py-1 min-h-14 w-full grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center border-b border-defaultbordercolor md:px-5">
+    <div className="navigation-surface px-2 py-1 min-h-14 w-full grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] items-center md:px-5">
       <div className="flex items-center gap-1 sm:gap-3">
         <button
           aria-label="Toggle navigation"
           onClick={() => setSidebarOpen((prev) => !prev)}
-          className="p-2 rounded-md hover:bg-neutral-700/50 transition-colors cursor-pointer"
+          className="p-2 rounded-md hover:bg-navigation-hover transition-colors cursor-pointer"
         >
           <Icon icon={GiHamburgerMenu} size={20} />
         </button>
@@ -46,7 +46,7 @@ export default function Navbar({ setSidebarOpen }: NavbarProps) {
         aria-current="page"
         className="current-page col-span-2 row-start-2 justify-self-center sm:col-span-1 sm:row-start-1 sm:col-start-2"
       >
-        /{page}/
+
       </span>
 
       <div className="flex items-center justify-self-end gap-1 sm:gap-3">
@@ -56,7 +56,7 @@ export default function Navbar({ setSidebarOpen }: NavbarProps) {
         <button
           onClick={createRoomButtonClicked}
           aria-label="Create room"
-          className="primary-action max-sm:px-2"
+          className="primary-action bg-neutral-700 hover:bg-neutral-600 max-sm:px-2"
         >
           <Icon icon={IoIosRadio} size={20} />
           <span className="hidden sm:inline">Create</span>

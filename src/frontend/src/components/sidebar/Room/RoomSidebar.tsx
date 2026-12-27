@@ -25,45 +25,40 @@ export default function RoomSidebar() {
 
   return (
     <div
-      className={`flex-1 sm:max-w-[30%]  h-full md:flex-none md:ml-auto md:h-[calc(100vh-56px)] flex flex-col bg-black border-defaultbordercolor border-l transition-all duration-300 overflow-hidden z-10
+      data-room-sidebar-open={isOpen ? "" : undefined}
+      className={`flex-1 sm:max-w-[30%]  h-full md:flex-none md:ml-auto md:h-[calc(100vh-56px)] flex flex-col navigation-surface room-sidebar transition-all duration-300 overflow-hidden z-10
         ${isOpen ? " md:w-70" : "w-0"}`}
     >
       {/* Contenido del sidebar */}
       {isOpen && (
         <>
-          <div className="flex items-center border-b border-gray-700">
+          <div className="flex items-center bg-black/5">
             {/* Botón para cerrar al lado de los tabs */}
             <button
               onClick={() => setIsOpen(false)}
-              className="hidden cursor-pointer md:block px-2 text-gray-400 hover:text-white"
+              className="hidden cursor-pointer md:block px-2 hover:text-white"
             >
               <AiOutlineClose size={18} />
             </button>
 
             <button
               onClick={() => setActiveTab("chat")}
-              className={`cursor-pointer flex-1 px-4 py-2 text-sm font-medium ${
-                activeTab === "chat"
-                  ? "border-b-2 border-neutral-500 text-neutral-50-500"
-                  : "text-gray-400 hover:text-gray-200"
-              }`}
+              aria-pressed={activeTab === "chat"}
+              className="room-tab"
             >
               Chat
             </button>
             <button
               onClick={() => setActiveTab("users")}
-              className={`cursor-pointer flex-1 px-4 py-2 text-sm font-medium ${
-                activeTab === "users"
-                  ? "border-b-2 border-blue-500 text-blue-500"
-                  : "text-gray-400 hover:text-gray-200"
-              }`}
+              aria-pressed={activeTab === "users"}
+              className="room-tab"
             >
               Users
             </button>
           </div>
 
           {activeTab === "chat" && (
-            <div className="flex-1 flex flex-col min-h-0 bg-neutral-900 text-white relative overflow-hidden">
+            <div className="flex-1 flex flex-col min-h-0 bg-semibackground relative overflow-hidden md:bg-navigation">
               <RoomChat />
             </div>
           )}
@@ -77,7 +72,7 @@ export default function RoomSidebar() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="cursor-pointer fixed top-15 right-4 z-50 bg-neutral-600 hover:bg-neutral-600 text-white p-2 rounded-md shadow-lg"
+          className="cursor-pointer fixed top-15 right-4 z-50 bg-navigation hover:bg-navigation-hover p-2 rounded-md shadow-lg"
         >
           Open Chat
         </button>

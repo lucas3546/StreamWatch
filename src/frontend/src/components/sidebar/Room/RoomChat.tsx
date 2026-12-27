@@ -16,6 +16,7 @@ export default function RoomChat() {
   const roomUsers = useRoomStore((state) => state.roomUsers);
   const roomPictures = new Map(roomUsers.map((member) => [member.userId, member.profilePic]));
   const chatMessages = useRoomStore((state) => state.chatMessages);
+  const messagesById = new Map(chatMessages.map((message) => [message.id, message]));
   const isLeader = useRoomStore((state) => state.isLeader);
   const [selectedMessage, setSelectedMessage] = useState<SelectedMessageType>();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -54,48 +55,53 @@ export default function RoomChat() {
 
   return (
     <>
-      <div className="relative flex-1 min-h-0">
-        <div
-          ref={scrollRef}
-          className="h-full overflow-y-auto p-4"
-          onScroll={(event) => setIsAtBottom(isScrolledToBottom(event.currentTarget))}
-        >
-          <div ref={messagesRef} className="flex flex-col gap-2">
-            {chatMessages.map((msg) => (
-              <RoomChatMessage
-                key={msg.id}
-                msg={msg}
-                profilePicUrl={
-                  (msg.fromMe && user?.picture) ||
-                  msg.profilePicUrl ||
-                  roomPictures.get(msg.userId)
-                }
-                onSelectedMessage={onSelectMessage}
-              />
-            ))}
-          </div>
-        </div>
-        {!isAtBottom && (
-          <button
-            type="button"
-            aria-label="Jump to latest message"
-            onClick={() => setIsAtBottom(true)}
-            className="absolute bottom-3 right-4 grid size-9 cursor-pointer place-items-center rounded-full border border-neutral-600 bg-neutral-800 text-white shadow-lg hover:bg-neutral-700"
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-semibackground">
+        <div className="relative flex-1 min-h-0">
+          <div
+            ref={scrollRef}
+            className="h-full overflow-y-auto px-3 py-3"
+            onScroll={(event) => setIsAtBottom(isScrolledToBottom(event.currentTarget))}
           >
-            <AiOutlineArrowDown size={18} />
-          </button>
-        )}
+            <div ref={messagesRef} className="flex flex-col gap-3">
+              {chatMessages.map((msg) => (
+                <RoomChatMessage
+                  key={msg.id}
+                  msg={msg}
+                  replyMessage={msg.replyToMessageId ? messagesById.get(msg.replyToMessageId) : undefined}
+                  profilePicUrl={
+                    (msg.fromMe && user?.picture) ||
+                    msg.profilePicUrl ||
+                    roomPictures.get(msg.userId)
+                  }
+                  onSelectedMessage={onSelectMessage}
+                />
+              ))}
+            </div>
+          </div>
+          {!isAtBottom && (
+            <button
+              type="button"
+              aria-label="Jump to latest message"
+              onClick={() => setIsAtBottom(true)}
+              className="absolute bottom-3 right-4 grid size-9 cursor-pointer place-items-center rounded-full border border-neutral-600 bg-neutral-800 text-white shadow-lg hover:bg-neutral-700"
+            >
+              <AiOutlineArrowDown size={18} />
+            </button>
+          )}
+        </div>
       </div>
-      <p className="text-[10px] text-gray-400 text-center">
-        Type{" "}
-        <span className="font-mono">/wh &lt;username&gt; &lt;message&gt;</span>{" "}
-        to send a whisper.
-      </p>
+      <div className="md:min-h-4 md:shrink-0 mt-1 md:bg-navigation">
+        <p className="text-[10px] text-gray-400 text-center">
+          Type{" "}
+          <span className="font-mono">/wh &lt;username&gt; &lt;message&gt;</span>{" "}
+          to send a whisper.
+        </p>
         {isLeader && (
-          <p className=" md:hidden text-[10px] text-yellow-400/80 mt-1 text-center select-none">
-              ★ You are the leader of this room ★
+          <p className="text-[10px] text-yellow-400/80 mt-1 text-center select-none">
+            ★ You are the leader of this room ★
           </p>
         )}
+      </div>
       <RoomChatInputMessage
         selectedMessage={selectedMessage}
         setSelectedMessage={setSelectedMessage}

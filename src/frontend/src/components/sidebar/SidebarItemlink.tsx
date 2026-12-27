@@ -23,7 +23,8 @@ export default function SidebarItemLink({
 }: SidebarItemLinkProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const isActive = href && location.pathname === href;
+  const path = href?.startsWith("/") ? href : `/${href}`;
+  const isActive = href && location.pathname === path;
 
   const onClickLink = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -39,7 +40,7 @@ export default function SidebarItemLink({
     <button
       onClick={onClickLink}
       aria-current={isActive ? "page" : undefined}
-      className={`sidebar-link ${isActive ? "bg-primary/20 text-accent hover:bg-primary/25" : ""}`}
+      className="sidebar-link"
     >
       {thumbnailUrl || userName ? (
         <ProfilePic

@@ -1,13 +1,138 @@
 .controls {
-    /*
-   * These CSS variables are supported out of the box to easily apply offsets to all popups.
-   * You can also offset via props on `Tooltip.Content`, `Menu.Content`, and slider previews.
-   */
-    --media-tooltip-y-offset: 30px;
-    --media-menu-y-offset: 30px;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: end;
+    container-type: inline-size;
+    opacity: 0;
+    transition: opacity 180ms ease;
 }
 
-.controls :global(.volume-slider) {
-    --media-slider-preview-offset: 30px;
-    margin-left: 1.5px;
+.controls[data-visible] {
+    opacity: 1;
+}
+
+.controls:not([data-visible]) .bar {
+    pointer-events: none !important; /* Vidstack sets pointer-events inline. */
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    margin: 0 clamp(12px, 3%, 24px) 14px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-neutral-800) 82%, transparent);
+    backdrop-filter: blur(12px);
+    color: white;
+    box-shadow: 0 4px 16px #0003;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.bar :global(.volume-slider) {
+    flex: 0 1 80px;
+    min-width: 36px;
+}
+
+.bar :global(.time-slider) {
+    flex: 1;
+    min-width: 0;
+}
+
+@container (max-width: 540px) {
+    .bar {
+        flex-wrap: wrap;
+        gap: 2px;
+        padding: 4px 12px;
+    }
+
+    .bar button {
+        width: 32px;
+        height: 32px;
+    }
+
+    .bar :global(.time-slider) {
+        order: -1;
+        flex: 0 0 calc(100% - 32px);
+        margin: 0 16px;
+        height: 22px;
+    }
+
+    .bar :global(.volume-slider) {
+        flex-basis: 12%;
+        height: 32px;
+        margin: 0 4px;
+    }
+
+    .bar :global(.time) {
+        font-size: 12px;
+    }
+}
+
+@container (max-width: 390px) {
+    .bar {
+        padding-inline: 8px;
+    }
+
+    .bar :global(.time-group) {
+        flex-direction: column;
+        margin: 0;
+        line-height: 1.2;
+    }
+
+    .bar :global(.time-group) > div:not(:global(.time)) {
+        display: none;
+    }
+
+    .bar :global(.volume-slider) {
+        min-width: 24px;
+        flex-basis: 9%;
+    }
+}
+
+.chat, .chat * {
+    pointer-events: none;
+    user-select: none;
+}
+
+.chat {
+    position: absolute;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(108px + env(safe-area-inset-bottom));
+    max-height: calc(100% - 128px - env(safe-area-inset-bottom));
+    width: min(320px, 42%);
+    display: flex;
+    flex-direction: column;
+    align-items: end;
+    justify-content: end;
+    gap: 8px;
+    overflow: clip;
+}
+
+.message {
+    flex: none;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--color-neutral-900) 80%, transparent);
+    color: white;
+    font-size: 14px;
+    line-height: 1.4;
+    animation: floatMessage ease both;
+}
+
+@keyframes floatMessage {
+    0% { opacity: 0; transform: translateY(8px); }
+    4%, 94% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .controls { transition: none; }
+    .message { animation: none; }
 }

@@ -122,7 +122,7 @@ function RoomList({ category, order }: Required<RoomPageProps>) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-screen-2xl p-4 sm:p-7">
+    <div className="w-full p-3 sm:p-4">
       <RoomGrid>
         {rooms?.length > 0 ? (
           rooms?.map((room) => (

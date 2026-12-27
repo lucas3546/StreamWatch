@@ -32,7 +32,7 @@ export default function SidebarDropdown({
       {/* Contenedor animado */}
       <div
         className={`overflow-hidden transition-all duration-300 ease-in-out
-                   ${isOpen ? "bg-neutral-900 opacity-100" : "max-h-0 opacity-0"}`}
+                   ${isOpen ? "bg-black/3 opacity-100" : "max-h-0 opacity-0"}`}
       >
         <div className="flex flex-col">{children}</div>
       </div>

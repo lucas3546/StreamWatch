@@ -18,8 +18,15 @@ const CloseRoomModal = () => {
     const onCloseRoom = async() => {
         if(!roomId) return;
         
-        await generatePromiseToast(removeRoom(roomId), "Room closed!")
-        
+        try {
+            await generatePromiseToast(removeRoom(roomId), "Room closed!");
+        } catch {
+            // The promise toast already displays the failure.
+            return;
+        }
+
+        window.location.replace("/");
+
     }
     const footerButtons = (
         <button
