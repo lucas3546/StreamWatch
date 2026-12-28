@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import PlaylistVideoItem from "./PlaylistVideoItem";
 import Icon from "../../icon/Icon";
 import { MdOutlinePlaylistPlay } from "react-icons/md";
@@ -17,6 +17,14 @@ export default function PlaylistModal() {
   const playlistItems = useRoomStore((state) => state.playlistItems);
   const isLeader = useRoomStore((state) => state.isLeader); 
   const [isOpen, setIsOpen] = useState(false);
+  const newestFirst = useMemo(() => {
+    // Use reverse insertion order when timestamps are equal or unavailable.
+    return [...playlistItems].reverse().sort((first, second) => {
+      const firstAdded = Date.parse(first.createdAt) || 0;
+      const secondAdded = Date.parse(second.createdAt) || 0;
+      return secondAdded - firstAdded;
+    });
+  }, [playlistItems]);
 
   const onClickVideoItem = (itemId: string) => {
     if (!connection) return;
@@ -57,7 +65,7 @@ export default function PlaylistModal() {
         <AddToPlaylist />
 
         <div className="overflow-y-auto max-h-64 flex flex-col gap-2 rounded-md p-1">
-          {playlistItems?.map((item) => (
+          {newestFirst.map((item) => (
             <PlaylistVideoItem
               key={item.id}
               item={item}

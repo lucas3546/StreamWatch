@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import "./components/notifications/toasts.css";
 import DefaultLayout from "./layouts/DefaultLayout.tsx";
 import SettingsPage from "./pages/SettingsPage.tsx";
 import RegisterPage from "./pages/RegisterPage.tsx";
@@ -26,7 +27,7 @@ const router = createBrowserRouter([
   {
     element: (
       <SignalRProvider>
-        <ToastContainer></ToastContainer>
+        <ToastContainer position="bottom-right" theme="dark" className="streamwatch-toasts" toastClassName="streamwatch-toast" />
         <UserProvider>
           <DefaultLayout />
         </UserProvider>

@@ -10,16 +10,20 @@ import * as Sliders from "./sliders";
 import { TimeGroup } from "./time-group";
 import { useRoomStore } from "../../stores/roomStore";
 import LiveBadge from "../badge/LiveBadge";
+import MutedVideoBadge from "../badge/MutedVideoBadge";
+import type { SubtitleTrack } from "../types/SubtitleTrack";
 
 export interface VideoLayoutProps {
   thumbnails?: string;
   hasSubtitles?: boolean;
+  subtitleFormat?: SubtitleTrack["format"];
 }
 
-export function VideoLayout({ thumbnails, hasSubtitles }: VideoLayoutProps) {
+export function VideoLayout({ thumbnails, hasSubtitles, subtitleFormat }: VideoLayoutProps) {
   const isLeader = useRoomStore((state) => state.isLeader);
   const remote = useMediaRemote();
   const fullscreen = useMediaState("fullscreen");
+  const muted = useMediaState("muted");
   const [chatEnabled, setChatEnabled] = useState(true);
 
   return (
@@ -32,22 +36,30 @@ export function VideoLayout({ thumbnails, hasSubtitles }: VideoLayoutProps) {
         } : undefined}
       />
       <Captions
+        data-subtitle-format={subtitleFormat}
         className={`${captionStyles.captions}  pointer-events-none media-preview:opacity-0 media-controls:bottom-[85px] opacity-100 absolute inset-0 bottom-4 z-10 select-none break-words  transition-[opacity,bottom] duration-300`}
       />
       {fullscreen && chatEnabled && <FloatingChat />}
       <Controls.Root className={styles.controls}>
+        {muted && (
+          <div className={`${styles.mutedNotice} hidden md:flex`}>
+            <MutedVideoBadge onUnmute={() => remote.unmute()} />
+          </div>
+        )}
         <Controls.Group className={styles.bar}>
           {isLeader ? <Buttons.Play tooltipPlacement="top start" /> : <LiveBadge />}
           <Buttons.Mute tooltipPlacement="top" />
           <Sliders.Volume />
           <TimeGroup />
           {isLeader && <Sliders.Time thumbnails={thumbnails} />}
-          {hasSubtitles && <Buttons.Caption tooltipPlacement="top" />}
-          <Buttons.Chat
-            enabled={chatEnabled}
-            onToggle={() => setChatEnabled((enabled) => !enabled)}
-          />
-          <Buttons.Fullscreen tooltipPlacement="top end" />
+          <div className={styles.trailingControls}>
+            {hasSubtitles && <Buttons.Caption tooltipPlacement="top" />}
+            <Buttons.Chat
+              enabled={chatEnabled}
+              onToggle={() => setChatEnabled((enabled) => !enabled)}
+            />
+            <Buttons.Fullscreen tooltipPlacement="top end" />
+          </div>
         </Controls.Group>
       </Controls.Root>
     </>

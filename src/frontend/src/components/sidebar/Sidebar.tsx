@@ -32,7 +32,8 @@ export default function Sidebar({
         />
       )}
       <aside
-        className={`h-[100dvh] md:h-[calc(100vh-56px)] flex flex-col navigation-surface shrink-0
+        inert={!sidebarIsOpen}
+        className={`h-[100dvh] md:h-[calc(100dvh-56px)] flex flex-col navigation-surface shrink-0
               transition-normal duration-50 overflow-y-auto z-50
               fixed top-0 left-0 md:static md:top-auto md:left-auto items-center
               ${sidebarIsOpen ? "w-56 sidebar-open" : "w-0"}

@@ -37,6 +37,7 @@ export class RoomHubGeneralHandlers {
       room: {
         ...room,
         title: model.title ?? room.title,
+        isTitleAutomatic: model.isTitleAutomatic ?? room.isTitleAutomatic,
         category: model.category ?? room.category,
         isPublic: model.isPublic ?? room.isPublic,
       },
@@ -48,6 +49,7 @@ export class RoomHubGeneralHandlers {
     if (!joined || !room || room.id !== update.id || update.playbackVersion <= room.playbackVersion) return;
 
     const changedVideo = update.videoRevision !== room.videoRevision;
+    if (update.title !== undefined) document.title = "Room: " + update.title;
     useRoomStore.setState({
       room: { ...room, ...update, ...(changedVideo && { subtitle: update.subtitle ?? null }) },
       isLeader: update.leaderAccountId === this.userId,

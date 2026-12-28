@@ -5,13 +5,20 @@ import { useRoomStore } from "../../../stores/roomStore";
 import RoomChatInputMessage from "./Chat/RoomChatInputMessage";
 import type { SelectedMessageType } from "../../types/SelectedMessageType";
 import RoomChatMessage from "./Chat/RoomChatMessage";
+import MutedVideoBadge from "../../badge/MutedVideoBadge";
 
 function isScrolledToBottom({ scrollHeight, clientHeight, scrollTop }: HTMLDivElement) {
   // Allow for fractional scroll positions at different zoom levels.
   return scrollHeight - clientHeight - scrollTop <= 2;
 }
 
-export default function RoomChat() {
+export default function RoomChat({
+  videoMuted,
+  onUnmute,
+}: {
+  videoMuted: boolean;
+  onUnmute: () => void;
+}) {
   const { user } = useUser();
   const roomUsers = useRoomStore((state) => state.roomUsers);
   const roomPictures = new Map(roomUsers.map((member) => [member.userId, member.profilePic]));
@@ -29,6 +36,7 @@ export default function RoomChat() {
     if (!viewport || !messages) return;
 
     const syncScroll = () => {
+      if (!viewport.clientHeight) return;
       if (isAtBottom) {
         viewport.scrollTop = viewport.scrollHeight;
       } else if (isScrolledToBottom(viewport)) {
@@ -100,6 +108,11 @@ export default function RoomChat() {
           <p className="text-[10px] text-yellow-400/80 mt-1 text-center select-none">
             ★ You are the leader of this room ★
           </p>
+        )}
+        {videoMuted && (
+          <div className="mt-1 flex justify-center md:hidden">
+            <MutedVideoBadge onUnmute={onUnmute} />
+          </div>
         )}
       </div>
       <RoomChatInputMessage

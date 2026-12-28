@@ -26,17 +26,18 @@ export default function RoomSettingsModal() {
   > | null>(null);
   const [generalError, setGeneralError] = useState<string | null>(null);
 
+  const customTitle = room?.isTitleAutomatic ? "" : room?.title ?? "";
+  const roomCategory = room?.category ?? "Movies";
+  const roomIsPublic = room?.isPublic ?? true;
+
   useEffect(() => {
-    if (room) {
-      console.log("cat", room.category);
-      setTitle(room.title ?? "");
-      setCategory(room.category ?? "Movies");
-      setIsPublic(room.isPublic ?? true);
-    }
-  }, [room]);
+    if (!isOpen) return;
+    setTitle(customTitle);
+    setCategory(roomCategory);
+    setIsPublic(roomIsPublic);
+  }, [isOpen, customTitle, roomCategory, roomIsPublic]);
 
   const handleSave = async () => {
-    console.log("asdasd");
     if (!room?.id) return;
     const id = room.id;
     setIsLoading(true);
@@ -45,15 +46,12 @@ export default function RoomSettingsModal() {
 
     const result = updateRoomSchema.safeParse({
       id,
-      title,
+      title: title.trim() || null,
       category,
       isPublic,
     });
 
-    console.log(result);
-
     if (!result.success) {
-      console.log(result.error.issues);
       setFieldErrors(mapZodErrors(result.error));
       setIsLoading(false);
       return;
@@ -62,7 +60,7 @@ export default function RoomSettingsModal() {
     try {
       const request: UpdateRoomRequest = {
         id: room.id,
-        title,
+        title: result.data.title,
         category,
         isPublic,
       };
@@ -129,12 +127,17 @@ export default function RoomSettingsModal() {
       setIsOpen={setIsOpen}
     >
       <div className="w-full flex flex-col text-left gap-3">
-        <label className="text-gray-300 text-sm">Room title:</label>
+        <label htmlFor="custom-room-title" className="text-gray-300 text-sm">
+          Room title ({room?.isTitleAutomatic ? "Automatic" : "Custom"})
+        </label>
         <input
+          id="custom-room-title"
+          placeholder="Use the current video title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className="bg-neutral-800 text-gray-200 hover:text-white rounded-lg px-2 py-1 transition-colors outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent"
         />
+        <p className="text-gray-400 text-sm">Leave blank to follow the current video title.</p>
         <FieldError errors={fieldErrors} name="title" />
 
         <label className="text-gray-300 text-sm">Category:</label>

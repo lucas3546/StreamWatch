@@ -31,6 +31,8 @@ export interface MediaButtonProps {
 export const buttonClass =
   "group ring-media-focus relative inline-flex h-10 w-10 cursor-pointer items-center justify-center shrink-0 rounded-full outline-none ring-inset hover:bg-white/10 focus-visible:ring-2 motion-safe:transition-colors";
 
+const pressedButtonClass = "aria-pressed:bg-white/15 aria-pressed:hover:bg-white/25";
+
 export const tooltipClass =
   "animate-out fade-out slide-out-to-bottom-2 data-[visible]:animate-in data-[visible]:fade-in data-[visible]:slide-in-from-bottom-4 z-10 rounded-sm bg-black/90 px-2 py-0.5 text-sm font-medium text-white parent-data-[open]:hidden";
 
@@ -86,7 +88,7 @@ export function Caption({ tooltipPlacement }: MediaButtonProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <CaptionButton className={buttonsSizeClass}>
+        <CaptionButton className={`${buttonClass} ${pressedButtonClass}`}>
           {isOn ? (
             <ClosedCaptionsOnIcon className={buttonsSizeClass} />
           ) : (
@@ -137,7 +139,7 @@ export function Chat({ enabled, onToggle }: ChatButtonProps) {
           aria-label="Floating chat in fullscreen"
           aria-pressed={enabled}
           onClick={onToggle}
-          className={`${buttonClass} ml-auto aria-pressed:bg-white/15 aria-pressed:hover:bg-white/25 aria-[pressed=false]:text-neutral-400`}
+          className={`${buttonClass} ${pressedButtonClass} aria-[pressed=false]:text-neutral-400`}
         >
           <ChatIcon size={20} aria-hidden />
         </button>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { MediaErrorDetail, MediaPlayerInstance } from "@vidstack/react";
 import { useSignalR } from "./useSignalR";
 import { useRoomStore } from "../stores/roomStore";
@@ -6,6 +6,17 @@ import { roomRealtimeService } from "../services/roomRealtimeService";
 import type { PlaybackState } from "../components/types/RoomState";
 
 const driftTolerance = 0.75;
+const youtubeRecoveryTimeouts = [15000, 30000];
+
+type YouTubeRecovery = {
+  key: string;
+  attempt: number;
+  phase: "loading" | "starting" | "restoring";
+  phaseStartedAt: number;
+  position: number;
+  paused: boolean;
+  seekConfirmed: boolean;
+};
 
 export function playbackTime(state: PlaybackState, now: number) {
   const elapsed = state.isPaused || !state.lastLeaderUpdateTime
@@ -24,11 +35,26 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
   const source = playerKey.split(":retry")[0];
   const awaitingLeader = useRef(false);
   const failed = useRef<MediaPlayerInstance | null>(null);
+  const youtubeRecovery = useRef<YouTubeRecovery | null>(null);
+  const [retryAvailableKey, setRetryAvailableKey] = useState<string>();
+  const getYouTubeRecovery = useCallback(() => {
+    const recovery = youtubeRecovery.current;
+    return recovery?.key === playerKey ? recovery : null;
+  }, [playerKey]);
+
+  const setPlaybackPaused = useCallback((player: MediaPlayerInstance, paused: boolean) => {
+    const action = paused ? player.pause() : player.play();
+    void action.catch((error) => {
+      if (player !== playerRef.current) return;
+      console.warn("Playback failed", error);
+      useRoomStore.getState().setLiveButton("sync");
+    });
+  }, [playerRef]);
 
   const applyPlayback = useCallback((force = false) => {
     const { room, joined, clockOffset, setLiveButton, isLeader } = useRoomStore.getState();
     const player = playerRef.current;
-    if (!joined || !room || !player || ready.current !== player) return;
+    if (!joined || !room || !player || ready.current !== player || getYouTubeRecovery()) return;
     if (player.state.waiting || player.state.seeking || player.state.error || failed.current === player) {
       setLiveButton("sync");
       return;
@@ -43,15 +69,8 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
     const toggle = player.paused !== paused;
     setLiveButton(seek || toggle || (!isLeader && awaitingLeader.current) ? "sync" : "live");
     if (seek) player.currentTime = target;
-    if (toggle) {
-      const action = paused ? player.pause() : player.play();
-      void action.catch((error) => {
-        if (player !== playerRef.current) return;
-        console.warn("Playback failed", error);
-        setLiveButton("sync");
-      });
-    }
-  }, [playerRef, source]);
+    if (toggle) setPlaybackPaused(player, paused);
+  }, [getYouTubeRecovery, playerRef, setPlaybackPaused, source]);
 
   const publish = useCallback(async () => {
     const { room, clockOffset, joined, isLeader, playerKey: activeKey } = useRoomStore.getState();
@@ -60,21 +79,22 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
         !player || player !== ready.current) return;
 
     const saved = resume.current?.source === source ? resume.current : null;
-    const recovering = player.state.waiting || player.state.seeking || failed.current === player ||
+    const restart = getYouTubeRecovery();
+    const recovering = restart || player.state.waiting || player.state.seeking || failed.current === player ||
       (saved && Math.abs(player.currentTime - saved.position) > driftTolerance);
     try {
       await connection.invoke("UpdateVideoState", {
         roomId: room.id,
         playlistItemId: room.playlistItemId ?? null,
         videoRevision: room.videoRevision,
-        currentTimestamp: recovering && saved ? saved.position : player.currentTime,
+        currentTimestamp: restart?.position ?? (recovering && saved ? saved.position : player.currentTime),
         sentAt: Math.round(Date.now() + clockOffset),
         isPaused: Boolean(recovering || player.paused || player.state.ended),
       });
     } catch (error) {
       console.warn("Unable to publish playback", error);
     }
-  }, [connection, playerKey, playerRef, source]);
+  }, [connection, getYouTubeRecovery, playerKey, playerRef, source]);
 
   useEffect(() => {
     const player = playerRef.current;
@@ -90,6 +110,11 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
       const position = (event as CustomEvent<number>).detail;
       if (!useRoomStore.getState().isLeader || !Number.isFinite(position)) return;
       resume.current = { source, position, paused: player.paused };
+      const restart = getYouTubeRecovery();
+      if (restart) {
+        restart.position = position;
+        restart.seekConfirmed = false;
+      }
     };
     const element = player.el;
     element?.addEventListener("media-seek-request", rememberSeek, true);
@@ -117,6 +142,40 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
       const state = useRoomStore.getState();
       if (!state.joined || !state.room || state.playerKey !== playerKey || player !== playerRef.current) return;
       const now = Date.now();
+      const restart = getYouTubeRecovery();
+      if (restart) {
+        if (restart.phase === "restoring" && restart.seekConfirmed &&
+            !player.state.waiting && !player.state.seeking && !player.state.error &&
+            player.paused === restart.paused) {
+          youtubeRecovery.current = null;
+          setRetryAvailableKey(undefined);
+          resume.current = null;
+          stalledSince = 0;
+          if (state.isLeader) {
+            state.setLiveButton("live");
+            void publish();
+          } else {
+            applyPlayback(true);
+          }
+        } else if (now - restart.phaseStartedAt >= youtubeRecoveryTimeouts[restart.attempt - 1]) {
+          if (restart.attempt < youtubeRecoveryTimeouts.length) {
+            const key = source + ":retry:" + now;
+            youtubeRecovery.current = {
+              ...restart,
+              key,
+              attempt: restart.attempt + 1,
+              phase: "loading",
+              phaseStartedAt: now,
+              seekConfirmed: false,
+            };
+            state.setPlayerKey(key);
+          } else {
+            setRetryAvailableKey(playerKey);
+          }
+        }
+        return;
+      }
+
       const loading = ready.current !== player;
       const broken = failed.current === player || !!player.state.error;
       const stalled = broken || loading || player.state.waiting || player.state.seeking;
@@ -127,7 +186,20 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
           if (state.isLeader && resume.current?.source !== source && !loading) {
             resume.current = { source, position: player.currentTime, paused: player.paused };
           }
-          state.setPlayerKey(source + ":retry:" + now);
+          const key = source + ":retry:" + now;
+          if (state.room.videoProvider === "YouTube") {
+            const saved = state.isLeader && resume.current?.source === source ? resume.current : null;
+            youtubeRecovery.current = {
+              key,
+              attempt: 1,
+              phase: "loading",
+              phaseStartedAt: now,
+              position: saved?.position ?? playbackTime(state.room, now + state.clockOffset),
+              paused: saved?.paused ?? state.room.isPaused,
+              seekConfirmed: false,
+            };
+          }
+          state.setPlayerKey(key);
           return;
         }
       } else {
@@ -186,7 +258,16 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
       clearInterval(clock);
       clearInterval(heartbeat);
     };
-  }, [connection, joined, playerKey, applyPlayback, publish, playerRef, source]);
+  }, [connection, joined, playerKey, applyPlayback, getYouTubeRecovery, publish, playerRef, source]);
+
+  function restoreYouTubePosition(player: MediaPlayerInstance, restart: YouTubeRecovery) {
+    restart.phase = "restoring";
+    restart.phaseStartedAt = Date.now();
+    if (player.duration > 0) restart.position = Math.min(restart.position, player.duration);
+    restart.seekConfirmed = Math.abs(player.currentTime - restart.position) <= 0.1;
+    if (!restart.seekConfirmed) player.currentTime = restart.position;
+    else if (restart.paused && !player.paused) setPlaybackPaused(player, true);
+  }
 
   function onCanPlay() {
     const player = playerRef.current;
@@ -196,6 +277,18 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
       ready.current = player;
       failed.current = null;
       awaitingLeader.current = !state.isLeader;
+      const restart = getYouTubeRecovery();
+      if (restart) {
+        if (restart.paused && Math.abs(player.currentTime - restart.position) <= 0.1) {
+          restoreYouTubePosition(player, restart);
+        } else {
+          restart.phase = "starting";
+          restart.phaseStartedAt = Date.now();
+          // A cued YouTube iframe can buffer before it is ready to honor a seek.
+          setPlaybackPaused(player, false);
+        }
+        return;
+      }
       applyPlayback(true);
       if (state.isLeader) void publish();
       else if (connection && state.room) {
@@ -212,10 +305,26 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
     }
   }
 
+  function onPlaying() {
+    const player = playerRef.current;
+    if (!player || player !== ready.current || useRoomStore.getState().playerKey !== playerKey) return;
+    const restart = getYouTubeRecovery();
+    if (restart?.phase === "starting") restoreYouTubePosition(player, restart);
+  }
+
   function onSeeked(position: number) {
     const state = useRoomStore.getState();
     const player = playerRef.current;
     if (!player || playerKey !== state.playerKey || player !== ready.current) return;
+    const restart = getYouTubeRecovery();
+    if (restart) {
+      if (restart.phase === "restoring" && !restart.seekConfirmed &&
+          Math.abs(position - restart.position) <= driftTolerance) {
+        restart.seekConfirmed = true;
+        if (restart.paused && !player.paused) setPlaybackPaused(player, true);
+      }
+      return;
+    }
     if (state.isLeader) {
       const saved = resume.current;
       if (saved && Math.abs(saved.position - position) <= driftTolerance && !player.state.waiting && !player.state.error) {
@@ -273,5 +382,34 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
     console.error("Video playback error", error);
   }
 
-  return { onCanPlay, onWaiting, onSeeked, onPlay: onPlaybackChange, onPause: onPlaybackChange, onEnded, onError };
+  function retryYouTubePlayback() {
+    const restart = getYouTubeRecovery();
+    const player = playerRef.current;
+    const state = useRoomStore.getState();
+    if (!restart || !player || state.playerKey !== playerKey) return;
+    setRetryAvailableKey(undefined);
+    const now = Date.now();
+    if (restart.phase === "starting" && player.state.canPlay && player.paused && !player.state.error) {
+      // Retry inside the user's gesture if the browser blocked automatic playback.
+      restart.phaseStartedAt = now;
+      setPlaybackPaused(player, false);
+      return;
+    }
+
+    const key = source + ":retry:" + now;
+    youtubeRecovery.current = {
+      ...restart,
+      key,
+      attempt: 1,
+      phase: "loading",
+      phaseStartedAt: now,
+      seekConfirmed: false,
+    };
+    state.setPlayerKey(key);
+  }
+
+  return {
+    onCanPlay, onWaiting, onSeeked, onPlay: onPlaybackChange, onPlaying, onPause: onPlaybackChange, onEnded, onError,
+    onRetryPlayback: retryAvailableKey === playerKey ? retryYouTubePlayback : undefined,
+  };
 }

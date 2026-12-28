@@ -15,6 +15,7 @@ import { useNavigate } from "react-router";
 import { playSound } from "../../../utils/playSound";
 import { toast } from "react-toastify";
 import Notification from "../../notifications/Notification";
+import { generateProblemDetailsErrorToast } from "../../../utils/toastGenerator";
 export default function NotificationMenu() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
@@ -78,8 +79,8 @@ export default function NotificationMenu() {
   useEffect(() => {
     if (!connection) return;
 
-    connection.on("ReceiveNotification", (notification: NotificationModel) => {
-      console.log("Received notification", notification);
+    const receiveNotification = (notification: NotificationModel) => {
+      const isFriendRequest = notification.type === "FriendInvitation";
       setNotifications((prev) => [notification, ...prev]);
       setUnreadCounter((prev) => prev + 1);
       playSound("/sounds/notificationsound.mp3");
@@ -88,26 +89,28 @@ export default function NotificationMenu() {
         (t) => (
           <Notification
             {...t}
-            userName={notification.fromUserName}
-            accountId={notification.fromUserId}
-            pictureUrl={notification.pictureUrl ?? ""}
-            type={notification.type}
-            payload={notification.payload ?? ""}
+            notification={notification}
+            onRequestResolved={(id) => {
+              setNotifications((previous) => previous.filter((item) => item.id !== id));
+              setUnreadCounter((previous) => Math.max(0, previous - 1));
+              void removeNotification(id).catch((error) => {
+                generateProblemDetailsErrorToast(error, "Could not clear the resolved notification.");
+              });
+            }}
           />
         ),
         {
-          position: "bottom-right",
-          className: "p-0 !bg-transparent shadow-none border-0",
-          theme: undefined,
+          toastId: notification.id,
           hideProgressBar: true,
-
-          closeButton: false,
+          autoClose: isFriendRequest ? false : 5000,
+          closeButton: isFriendRequest,
         },
       );
-    });
+    };
+    connection.on("ReceiveNotification", receiveNotification);
 
     return () => {
-      connection.off("ReceiveNotification");
+      connection.off("ReceiveNotification", receiveNotification);
     };
   }, [connection]);
 
@@ -152,6 +155,8 @@ export default function NotificationMenu() {
             onScroll={handleScroll}
             className="py-1 text-white max-h-64 overflow-y-auto space-y-1"
           >
+          {notifications.length === 0 ? <p className="text-sm text-center mt-1">You have no notifications</p> : ""}
+
             {notifications.map((notification) => (
               <NotificationMenuItem
                 key={notification.id}

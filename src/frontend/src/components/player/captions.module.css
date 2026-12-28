@@ -75,3 +75,13 @@
 .captions :global([data-part="cue-display"][data-vertical] [data-part="cue"]) {
     padding: var(--cue-padding-x) var(--cue-padding-y);
 }
+
+.captions[data-subtitle-format="srt"] :global([data-part="cue"]) {
+    background-color: transparent;
+    backdrop-filter: none;
+    color: white;
+    outline: none;
+    text-shadow: none;
+    -webkit-text-stroke: 0.08em black;
+    paint-order: stroke fill;
+}

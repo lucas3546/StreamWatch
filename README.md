@@ -88,6 +88,14 @@ Hangfire handles deletion and hourly expiry. Configure a two-day bucket expirati
 
 Run `dotnet test --solution StreamWatch.sln` with .NET 11. Set `STREAMWATCH_TEST_POSTGRES` to a disposable PostgreSQL connection string to run the database lifecycle test in a temporary schema. Run `node --test tests/*.test.mjs` and `npm run build` from `src/frontend`.
 
+## Room titles
+
+`POST /v1/Rooms/create` and `PUT /v1/Rooms/update` accept an optional `title`. A custom title must be 4–40 characters after trimming. Omitting the field or sending null, an empty string, or whitespace enables automatic titles. On update, this immediately restores the current video's title.
+
+Automatic titles follow the playlist title for YouTube and local videos. Local playlist titles use the stored filename. YouTube uses its existing video ID fallback when metadata is unavailable. If the playlist item has no title, the room displays “Untitled room.”
+
+Redis stores the effective `title` and `isTitleAutomatic` flag. Existing rooms keep their titles as custom. SignalR includes both fields in `RoomJoined`, `RoomUpdated`, and video changes through `RoomVideoStateUpdated`. Ordinary playback updates omit both fields.
+
 ##  Architecture Diagram
 ![](img/archdiagram.png)
 

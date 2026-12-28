@@ -6,5 +6,6 @@ namespace StreamWatch.Application.Common.Models;
 public record class RoomUpdatedModel(
     string Title,
     string Category,
-    bool IsPublic
+    bool IsPublic,
+    bool IsTitleAutomatic
 );

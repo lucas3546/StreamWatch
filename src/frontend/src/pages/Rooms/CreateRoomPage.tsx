@@ -27,7 +27,7 @@ export default function CreateRoomPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const request: CreateRoomRequest = {
-      title,
+      title: title.trim() || null,
       category,
       ...getVideoSource(provider, videoUrl, media),
       isPublic: visibility,
@@ -70,9 +70,11 @@ export default function CreateRoomPage() {
       >
         <h2 className="text-3xl font-bold text-center">Create Room</h2>
 
-        <label className="w-full text-neutral-300 text-sm">Title</label>
+        <label className="w-full text-neutral-300 text-sm" htmlFor="room-title">Room title (optional)</label>
         <input
           type="text"
+          id="room-title"
+          placeholder="Use the current video title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           className="w-full bg-neutral-800 border border-neutral-700

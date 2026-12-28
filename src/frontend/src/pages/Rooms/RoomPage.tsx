@@ -1,10 +1,10 @@
 import { useParams } from "react-router";
 import RoomSidebar from "../../components/sidebar/Room/RoomSidebar";
 import VideoPlayer from "../../components/player/VideoPlayer";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { roomRealtimeService } from "../../services/roomRealtimeService";
 import { useSignalR } from "../../hooks/useSignalR";
-import type { MediaPlayerInstance } from "@vidstack/react";
+import { useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { useConfirmNavigation } from "../../hooks/useConfirmNavegation";
 import { useUser } from "../../contexts/UserContext";
 import { useVideoSync } from "../../hooks/useVideoSync";
@@ -23,6 +23,12 @@ export default function RoomPage() {
   const userId = useUser().user?.nameid;
   const { connection, reloadConnection } = useSignalR();
   const player = useRef<MediaPlayerInstance>(null);
+  const [attachedPlayer, setAttachedPlayer] = useState<MediaPlayerInstance | null>(null);
+  const attachPlayer = useCallback((instance: MediaPlayerInstance | null) => {
+    player.current = instance;
+    setAttachedPlayer(instance);
+  }, []);
+  const muted = useMediaState("muted", { current: attachedPlayer });
   const playback = useVideoSync(player);
 
   useConfirmNavigation(true, "Are you sure you want to leave the room?", () => {
@@ -77,36 +83,32 @@ export default function RoomPage() {
     };
   }, [connection, roomId, userId]);
   return (
-    <>
-      <div className="flex flex-col sm:flex-row w-full h-[calc(100vh-56px)] overflow-hidden">
-        <div className="flex-1 min-w-0 flex flex-col md:bg-navigation">
-          <div className="flex-1 min-h-0 overflow-hidden flex justify-center bg-basecolor md:rounded-2xl">
-            <div className="aspect-video w-full max-h-full min-w-0">
-              {!joined && <p role="status" className="text-center text-yellow-400">Syncing…</p>}
-              {room && joined && (
-                <VideoPlayer
-                  roomState={room}
-                  player={player}
-                  {...playback}
-                />
-              )}
-              
-
-            </div>
-            
-          </div>
-          {/*isLeader && (
-            <p className="hidden md:block text-xs text-yellow-500 text-center select-none">
-              ★ You are the leader of this room ★
-            </p>
-          )*/}
-          <div className="w-full shrink-0 md:h-12">
-            <RoomBottomBar />
+    <div className="flex h-[calc(100dvh-56px)] w-full flex-col overflow-hidden md:flex-row">
+      <div className="flex min-w-0 shrink-0 flex-col md:flex-1 md:bg-navigation">
+        <div className="flex min-h-0 justify-center overflow-hidden bg-basecolor md:flex-1 md:rounded-2xl">
+          <div className="aspect-video max-h-[45dvh] w-full min-w-0 md:max-h-full">
+            {!joined && <p role="status" className="text-center text-yellow-400">Syncing…</p>}
+            {room && joined && (
+              <VideoPlayer
+                roomState={room}
+                player={player}
+                attachPlayer={attachPlayer}
+                {...playback}
+              />
+            )}
           </div>
         </div>
-
-        {roomId && <RoomSidebar />}
+        <div className="w-full shrink-0 md:h-12">
+          <RoomBottomBar />
+        </div>
       </div>
-    </>
+
+      {roomId && (
+        <RoomSidebar
+          videoMuted={joined && !!attachedPlayer && muted}
+          onUnmute={() => player.current?.remoteControl.unmute()}
+        />
+      )}
+    </div>
   );
 }

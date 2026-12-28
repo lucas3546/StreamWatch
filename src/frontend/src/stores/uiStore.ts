@@ -7,8 +7,7 @@ interface UiStore {
 }
 
 export const useUiStore = create<UiStore>((set) => ({
-  isSidebarOpen:
-    typeof window !== "undefined" && window.innerWidth < 768 ? false : true,
+  isSidebarOpen: true,
 
   setSidebarOpen: (value) =>
     set((state) => ({

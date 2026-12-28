@@ -16,6 +16,8 @@ public class RoomCache
     public long VideoRevision { get; set; }
     [Indexed]
     public string Title { get; set; }
+    // Existing Redis documents default to custom titles.
+    public bool IsTitleAutomatic { get; set; }
     [Indexed]
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public RoomCategory Category { get; set; }

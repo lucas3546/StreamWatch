@@ -208,7 +208,7 @@ public class StreamWatchHub : Hub
             playback.Id, playback.LeaderAccountId, playback.PlaylistItemId, playback.PlaybackVersion,
             playback.VideoRevision, playback.VideoUrl, playback.VideoProvider, playback.ThumbnailUrl,
             playback.CurrentVideoTime, playback.LastLeaderUpdateTime, playback.IsPaused, playback.MediaId,
-            room.Subtitle
+            room.Subtitle, room.Title, room.IsTitleAutomatic
         });
     }
 

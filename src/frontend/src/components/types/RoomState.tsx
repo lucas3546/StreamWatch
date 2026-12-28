@@ -7,6 +7,7 @@ export interface RoomState {
   subtitle?: SubtitleTrack | null;
   id: string;
   title: string;
+  isTitleAutomatic: boolean;
   category: string;
   videoUrl: string;
   thumbnailUrl: string;
@@ -28,4 +29,4 @@ export type PlaybackState = Pick<RoomState,
   "id" | "leaderAccountId" | "playlistItemId" | "playbackVersion" | "videoRevision" |
   "mediaId" | "subtitle" | "videoUrl" | "videoProvider" | "thumbnailUrl" | "currentVideoTime" |
   "lastLeaderUpdateTime" | "isPaused"
->;
+> & Partial<Pick<RoomState, "title" | "isTitleAutomatic">>;

@@ -5,8 +5,15 @@ namespace StreamWatch.Application.Requests;
 
 public record CreateRoomRequest
 {
+    private readonly string? _title;
+
     [Length(4, 40)]
-    public required string Title { get; init; }
+    public string? Title
+    {
+        get => _title;
+        init => _title = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
     public RoomCategory Category  { get; init; }
     public RoomVideoProvider Provider { get; init; }
     [Length(1, 300)]

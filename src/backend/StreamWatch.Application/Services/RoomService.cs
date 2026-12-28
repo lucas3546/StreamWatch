@@ -48,7 +48,6 @@ public class RoomService : IRoomService
 
         var room = new RoomCache()
         {
-            Title = request.Title,
             Category = request.Category,
             IsPaused = true,
             IsPublic = request.IsPublic,
@@ -108,6 +107,8 @@ public class RoomService : IRoomService
         playlistItem.MediaId = room.MediaId;
         room.PlaylistVideoItems.Add(playlistItem);
         room.PlaylistItemId = playlistItem.Id;
+        room.IsTitleAutomatic = request.Title is null;
+        room.Title = request.Title ?? GetAutomaticTitle(playlistItem.VideoTitle);
 
         var roomId = await _roomRepository.SaveAsync(room);
 
@@ -131,11 +132,16 @@ public class RoomService : IRoomService
 
         if (_user.Id != room.LeaderAccountId) return Result.Failure(new ValidationError("You are not the leader of the room"));
 
-        room.Title = request.Title;
+        room.IsTitleAutomatic = request.Title is null;
+        var currentVideo = room.PlaylistVideoItems.FirstOrDefault(item => item.Id == room.PlaylistItemId);
+        room.Title = request.Title ?? GetAutomaticTitle(currentVideo?.VideoTitle);
         room.Category = request.Category;
         room.IsPublic = request.IsPublic;
 
         await _roomRepository.UpdateAsync(room);
+
+        await _realtimeMessengerService.SendToGroupAsync(room.Id.ToString(), "RoomUpdated",
+            new RoomUpdatedModel(room.Title, room.Category.ToString(), room.IsPublic, room.IsTitleAutomatic));
 
         _logger.LogInformation("Room updated successfully: RoomId={RoomId}, UserId={UserId}, Title={Title}", room.Id, _user.Id, request.Title);
 
@@ -213,6 +219,9 @@ public class RoomService : IRoomService
         room.VideoRevision++;
         room.PlaybackVersion++;
         room.LastLeaderUpdateTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (room.IsTitleAutomatic)
+            room.Title = GetAutomaticTitle(videoItem.VideoTitle);
+
         room.VideoUrl = videoItem.VideoUrl;
         room.VideoProvider = videoItem.Provider;
         room.ThumbnailUrl = videoItem.ThumbnailUrl;
@@ -348,6 +357,9 @@ public class RoomService : IRoomService
             profilePicUrl: _user.ProfilePicUrl
         );
     }
+
+    private static string GetAutomaticTitle(string? videoTitle) =>
+        string.IsNullOrWhiteSpace(videoTitle) ? "Untitled room" : videoTitle.Trim();
 
     private async Task<Media?> FindVideoAsync(Guid? id, string? owner)
     {

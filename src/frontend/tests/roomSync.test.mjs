@@ -94,4 +94,48 @@ test("joins refresh subtitles and ordinary playback preserves them", () => {
   assert.deepEqual(state().room.subtitle, replacement);
   hub.emit("RoomVideoStateUpdated", { ...room, videoRevision: 3, playbackVersion: 6, videoProvider: "YouTube" });
   assert.equal(state().room.subtitle, null);
+
+  const youtubeKey = state().playerKey;
+  hub.emit("RoomVideoStateUpdated", {
+    ...room, videoRevision: 4, playbackVersion: 7, videoProvider: "Local", subtitle: replacement,
+  });
+  assert.deepEqual(state().room.subtitle, replacement);
+  assert.notEqual(state().playerKey, youtubeKey);
+
+  const localKey = state().playerKey;
+  hub.emit("RoomVideoStateUpdated", {
+    ...room, videoRevision: 5, playbackVersion: 8, videoProvider: "Local", subtitle: replacement,
+  });
+  assert.deepEqual(state().room.subtitle, replacement);
+  assert.notEqual(state().playerKey, localKey);
+});
+
+test("room title and mode follow server updates and reconnects", () => {
+  hub.emit("RoomJoined", { ...room, title: "First video", isTitleAutomatic: true }, []);
+  hub.emit("RoomVideoStateUpdated", {
+    id: room.id, playbackVersion: 4, videoRevision: 2, videoProvider: "Local",
+    title: "Local video", isTitleAutomatic: true,
+  });
+  assert.equal(state().room.title, "Local video");
+  assert.equal(document.title, "Room: Local video");
+
+  hub.emit("RoomUpdated", { title: "Custom room", isTitleAutomatic: false });
+  hub.emit("RoomVideoStateUpdated", {
+    id: room.id, playbackVersion: 5, videoRevision: 3, videoProvider: "YouTube",
+    title: "Custom room", isTitleAutomatic: false,
+  });
+  assert.equal(state().room.title, "Custom room");
+  assert.equal(state().room.isTitleAutomatic, false);
+
+  const key = state().playerKey;
+  hub.emit("RoomUpdated", { title: "YouTube video", isTitleAutomatic: true });
+  assert.equal(state().playerKey, key);
+  assert.equal(state().room.isTitleAutomatic, true);
+  assert.equal(document.title, "Room: YouTube video");
+
+  hub.emit("RoomJoined", {
+    ...state().room, title: "Latest video", isTitleAutomatic: true,
+  }, []);
+  assert.equal(state().room.title, "Latest video");
+  assert.equal(document.title, "Room: Latest video");
 });

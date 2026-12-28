@@ -1,82 +1,77 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AiOutlineClose } from "react-icons/ai";
+import { useDesktopLayout } from "../../../hooks/useDesktopLayout";
 import RoomChat from "./RoomChat";
 import RoomUsersTab from "./RoomUsersTab";
 
-export default function RoomSidebar() {
-  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+export default function RoomSidebar({
+  videoMuted,
+  onUnmute,
+}: {
+  videoMuted: boolean;
+  onUnmute: () => void;
+}) {
+  const isDesktop = useDesktopLayout();
   const [activeTab, setActiveTab] = useState<"chat" | "users">("chat");
-  const [isOpen, setIsOpen] = useState(isMobile);
-
-  //TO DO: Refactorize the entire responsive functionality in this component
-  useEffect(() => {
-    const handleResize = () => {
-      const isMobile = window.innerWidth < 768;
-      if (isMobile) {
-        setIsOpen(true);
-      }
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  const [desktopOpen, setDesktopOpen] = useState(false);
+  const isOpen = !isDesktop || desktopOpen;
 
   return (
-    <div
-      data-room-sidebar-open={isOpen ? "" : undefined}
-      className={`flex-1 sm:max-w-[30%]  h-full md:flex-none md:ml-auto md:h-[calc(100vh-56px)] flex flex-col navigation-surface room-sidebar transition-all duration-300 overflow-hidden z-10
-        ${isOpen ? " md:w-70" : "w-0"}`}
-    >
-      {/* Contenido del sidebar */}
-      {isOpen && (
-        <>
-          <div className="flex items-center bg-black/5">
-            {/* Botón para cerrar al lado de los tabs */}
-            <button
-              onClick={() => setIsOpen(false)}
-              className="hidden cursor-pointer md:block px-2 hover:text-white"
-            >
-              <AiOutlineClose size={18} />
-            </button>
+    <>
+      <div
+        data-room-sidebar-open={isOpen ? "" : undefined}
+        className={`navigation-surface room-sidebar z-10 min-h-0 flex-1 flex-col overflow-hidden md:w-70 md:flex-none
+          ${isOpen ? "flex" : "hidden"}`}
+      >
+        <div className="flex shrink-0 items-center bg-black/5">
+          <button
+            type="button"
+            aria-label="Close chat"
+            onClick={() => setDesktopOpen(false)}
+            className="hidden cursor-pointer px-2 hover:text-white md:block"
+          >
+            <AiOutlineClose size={18} />
+          </button>
 
-            <button
-              onClick={() => setActiveTab("chat")}
-              aria-pressed={activeTab === "chat"}
-              className="room-tab"
-            >
-              Chat
-            </button>
-            <button
-              onClick={() => setActiveTab("users")}
-              aria-pressed={activeTab === "users"}
-              className="room-tab"
-            >
-              Users
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab("chat")}
+            aria-pressed={activeTab === "chat"}
+            className="room-tab"
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("users")}
+            aria-pressed={activeTab === "users"}
+            className="room-tab"
+          >
+            Users
+          </button>
+        </div>
 
-          {activeTab === "chat" && (
-            <div className="flex-1 flex flex-col min-h-0 bg-semibackground relative overflow-hidden md:bg-navigation">
-              <RoomChat />
-            </div>
-          )}
-          {activeTab === "users" && (
-            <RoomUsersTab key={Date.now()}></RoomUsersTab>
-          )}
-        </>
-      )}
+        <div
+          className={`relative min-h-0 flex-1 flex-col overflow-hidden bg-semibackground md:bg-navigation
+            ${activeTab === "chat" ? "flex" : "hidden"}`}
+        >
+          <RoomChat videoMuted={videoMuted} onUnmute={onUnmute} />
+        </div>
 
-      {/* Botón flotante cuando está cerrado */}
+        <div className={activeTab === "users" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"}>
+          <RoomUsersTab />
+        </div>
+      </div>
+
       {!isOpen && (
         <button
-          onClick={() => setIsOpen(true)}
-          className="cursor-pointer fixed top-15 right-4 z-50 bg-navigation hover:bg-navigation-hover p-2 rounded-md shadow-lg"
+          type="button"
+          onClick={() => setDesktopOpen(true)}
+          className="fixed top-15 right-4 z-50 cursor-pointer rounded-md bg-navigation px-2 py-1 shadow-lg hover:bg-navigation-hover"
         >
           Open Chat
         </button>
       )}
-    </div>
+    </>
   );
 }

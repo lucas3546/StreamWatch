@@ -1,0 +1,47 @@
+.Toastify__toast-container.streamwatch-toasts {
+  --toastify-color-dark: var(--color-semibackground);
+  --toastify-text-color-dark: var(--color-neutral-100);
+  --toastify-font-family: var(--font-sans);
+  --toastify-toast-width: 340px;
+  --toastify-toast-padding: 12px 36px 12px 12px;
+  --toastify-color-info: var(--color-sky-400);
+  --toastify-color-success: var(--color-emerald-400);
+  --toastify-color-warning: var(--color-amber-400);
+  --toastify-color-error: var(--color-rose-400);
+  --toastify-color-progress-dark: var(--color-accent);
+  --toastify-spinner-color: var(--color-accent);
+  --toastify-spinner-color-empty-area: var(--color-defaultbordercolor);
+}
+
+.Toastify__toast.streamwatch-toast {
+  border: 1px solid var(--color-defaultbordercolor);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.streamwatch-toast .Toastify__close-button {
+  top: 8px;
+  right: 8px;
+  border-radius: 0.375rem;
+  padding: 3px;
+}
+
+.streamwatch-toast .Toastify__close-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+
+@media (max-width: 480px) {
+  .Toastify__toast-container.streamwatch-toasts {
+    width: auto;
+    inset-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .Toastify__toast.streamwatch-toast {
+    margin-bottom: 8px;
+  }
+}

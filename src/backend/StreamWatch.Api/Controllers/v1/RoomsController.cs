@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.SignalR;
-using StreamWatch.Api.Hubs;
 using StreamWatch.Api.Infraestructure.Extensions;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Models;
 using StreamWatch.Application.Requests;
 using StreamWatch.Application.Responses;
 using StreamWatch.Core.Cache;
+using Swashbuckle.AspNetCore.Annotations;
 
 namespace StreamWatch.Api.Controllers.v1;
 
@@ -19,7 +18,6 @@ public class RoomsController : ControllerBase
     private readonly IRoomService _roomService;
     private readonly IRoomInvitationService _roomInvitationService;
     private readonly IAccountStorageService _accountStorageService;
-    private readonly IHubContext<StreamWatchHub> _hubContext;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<RoomsController> _logger;
     private readonly IUserSessionService _userSessionService;
@@ -28,7 +26,6 @@ public class RoomsController : ControllerBase
         IRoomService roomService,
         IRoomInvitationService roomInvitationService,
         IAccountStorageService accountStorageService,
-        IHubContext<StreamWatchHub> hubContext,
         ICurrentUserService currentUserService,
         ILogger<RoomsController> logger,
         IUserSessionService userSessionService
@@ -37,7 +34,6 @@ public class RoomsController : ControllerBase
         _roomService = roomService;
         _roomInvitationService = roomInvitationService;
         _accountStorageService = accountStorageService;
-        _hubContext = hubContext;
         _currentUserService = currentUserService;
         _logger = logger;
         _userSessionService = userSessionService;
@@ -46,7 +42,8 @@ public class RoomsController : ControllerBase
     [HttpPost("create")]
     [Authorize]
     [EnableRateLimiting("OnceEvery5Minutes")]
-    [ProducesResponseType(typeof(PaginatedList<CreateRoomResponse>), StatusCodes.Status200OK)]
+    [SwaggerOperation(Description = "Omit the title or leave it blank to follow the current video. A custom title must contain 4 to 40 characters after trimming.")]
+    [ProducesResponseType(typeof(CreateRoomResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<CreateRoomResponse>> Create(CreateRoomRequest request)
@@ -59,6 +56,7 @@ public class RoomsController : ControllerBase
     }
 
     [HttpPut("update")]
+    [SwaggerOperation(Description = "Set a custom title of 4 to 40 characters after trimming. Omit the title or send null or blank to immediately resume following the current video.")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -67,14 +65,7 @@ public class RoomsController : ControllerBase
     {
         var response = await _roomService.UpdateRoomAsync(request);
 
-        if (response.IsSuccess)
-        {
-            await _hubContext.Clients.Group(request.Id.ToString()).SendAsync("RoomUpdated", new RoomUpdatedModel(request.Title, request.Category.ToString(), request.IsPublic));
-
-            return response.ToActionResult(HttpContext);
-        }
         return response.ToActionResult(HttpContext);
-
     }
 
     [HttpGet("paged")]

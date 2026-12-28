@@ -2,7 +2,7 @@ import { api } from "./api";
 import type { AddVideoToPlaylistType } from "./roomRealtimeService";
 
 export interface CreateRoomRequest {
-  title: string;
+  title?: string | null;
   category: string;
   provider: string;
   videoUrl: string | null;
@@ -16,7 +16,7 @@ export interface CreateRoomResponse {
 
 export interface UpdateRoomRequest {
   id: string;
-  title: string;
+  title?: string | null;
   category: string;
   isPublic: boolean;
 }

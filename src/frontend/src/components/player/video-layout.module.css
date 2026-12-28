@@ -3,13 +3,13 @@
     inset: 0;
     z-index: 10;
     display: flex;
-    align-items: end;
+    flex-direction: column;
+    justify-content: end;
     container-type: inline-size;
-    opacity: 0;
-    transition: opacity 180ms ease;
+    --controls-inset: clamp(12px, 3%, 24px);
 }
 
-.controls[data-visible] {
+.controls[data-visible] .bar {
     opacity: 1;
 }
 
@@ -17,13 +17,18 @@
     pointer-events: none !important; /* Vidstack sets pointer-events inline. */
 }
 
+.mutedNotice {
+    align-self: start;
+    margin: 0 var(--controls-inset) 6px;
+    pointer-events: none;
+}
+
 .bar {
     display: flex;
     align-items: center;
     gap: 4px;
-    width: 100%;
     min-width: 0;
-    margin: 0 clamp(12px, 3%, 24px) 14px;
+    margin: 0 var(--controls-inset) 14px;
     padding: 6px 10px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-neutral-800) 82%, transparent);
@@ -32,6 +37,16 @@
     box-shadow: 0 4px 16px #0003;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    opacity: 0;
+    transition: opacity 180ms ease;
+}
+
+.trailingControls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: inherit;
+    margin-inline-start: auto;
 }
 
 .bar :global(.volume-slider) {
@@ -133,6 +148,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .controls { transition: none; }
+    .bar { transition: none; }
     .message { animation: none; }
 }

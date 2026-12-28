@@ -7,8 +7,15 @@ namespace StreamWatch.Application.Requests;
 public record UpdateRoomRequest{
     [Length(1, 40)]
     public required string Id {get; init;}
+    private readonly string? _title;
+
     [Length(4, 40)]
-    public required string Title {get; init;}
+    public string? Title
+    {
+        get => _title;
+        init => _title = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
     public required RoomCategory Category {get; init;}
     public required bool IsPublic {get; init;}
 };

@@ -29,12 +29,12 @@ export default function StoragePage() {
       <div className="flex-col">
         <h2 className="text-2xl sm:text-3xl px-5 pt-5">Storage</h2>
         <p className="text-sm text-neutral-400 px-5 py-3">
-          This is your temporal storage, you can upload videos up to 2gb, and
+          This is your temporal storage, you can upload videos up to 4 GB and
           will be deleted in 24 hours
         </p>
         <div className="flex gap-1 items-center">
           <UploadVideoModal
-            openButtonClassname="bg-neutral-700 hover:bg-neutral-500 m-2 p-2 rounded-sm cursor-pointer"
+            openButtonClassname="bg-neutral-700 hover:bg-neutral-500 ml-5 p-2 rounded-sm cursor-pointer"
             openButtonContent={
               <span className="flex flex-row items-center gap-1">
                 <Icon icon={IoMdCloudUpload}></Icon>Upload video
@@ -42,7 +42,7 @@ export default function StoragePage() {
             }
             onUploaded={onUploadedVideo}
           ></UploadVideoModal>
-          <p className="inline-block bg-neutral-800/80 text-neutral-300 px-3 py-1.5 rounded-md text-sm shadow-sm border border-neutral-700">
+          <p className="inline-block bg-neutral-800/80 text-neutral-300 p-2 rounded-md text-sm shadow-sm border border-neutral-700">
             {videos
               ? `${formatBytes(videos.storageUse)} / ${formatBytes(videos.limitUsagePerUser)}`
               : "…"}

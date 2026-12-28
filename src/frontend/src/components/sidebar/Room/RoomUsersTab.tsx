@@ -5,10 +5,10 @@ export default function RoomUsersTab() {
   const roomUsers = useRoomStore((state) => state.roomUsers);
 
   return (
-    <div key={Date.now()}>
+    <div>
       <ul>
-        {roomUsers.map((user, index) => (
-          <RoomUsertabItem key={index} userRoom={user}></RoomUsertabItem>
+        {roomUsers.map((user) => (
+          <RoomUsertabItem key={user.userId} userRoom={user} />
         ))}
       </ul>
     </div>

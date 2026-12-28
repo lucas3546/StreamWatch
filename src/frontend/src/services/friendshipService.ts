@@ -47,10 +47,6 @@ export async function removeFriendship(targetUserId: string): Promise<void> {
     .then((res) => res.data);
 }
 
-export async function declineFriendshipRequest(userId: string) {
-  const data = {
-    userId: userId,
-  };
-
-  return api.put("/friendship/requests/decline", data).then((res) => res.data);
+export function declineFriendshipRequest(userId: string): Promise<void> {
+  return removeFriendship(userId);
 }
