@@ -290,8 +290,10 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
         return;
       }
       applyPlayback(true);
-      if (state.isLeader) void publish();
-      else if (connection && state.room) {
+      if (state.isLeader) {
+        // play() is asynchronous. Let the play event publish once playback starts.
+        if (state.room?.isPaused || !player.paused) void publish();
+      } else if (connection && state.room) {
         void roomRealtimeService(connection).requestTimestampToOwner(state.room.id)
           .catch((error) => {
             if (player === playerRef.current) state.setLiveButton("sync");
@@ -358,18 +360,15 @@ export function useVideoSync(playerRef: RefObject<MediaPlayerInstance | null>) {
   }
 
   async function onEnded() {
-    const { room, joined, isLeader, playlistItems, playerKey: activeKey } = useRoomStore.getState();
+    const { room, joined, isLeader, playerKey: activeKey } = useRoomStore.getState();
     if (!connection || !joined || !isLeader || !room || playerKey !== activeKey) return;
-    const index = playlistItems.findIndex((item) => room.playlistItemId
-      ? item.id === room.playlistItemId
-      : item.videoUrl === room.videoUrl);
-    const next = index >= 0 ? playlistItems[index + 1] : undefined;
-    if (!next) return publish();
     try {
-      await roomRealtimeService(connection).changeVideoFromPlaylist({
+      const changed = await roomRealtimeService(connection).changeVideoFromPlaylist({
         roomId: room.id,
-        playlistItemId: next.id,
+        playlistItemId: null,
+        videoRevision: room.videoRevision,
       });
+      if (!changed) return publish();
     } catch (error) {
       console.error("Unable to advance playlist", error);
     }

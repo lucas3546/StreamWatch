@@ -1,3 +1,4 @@
+import VideoSelection from "../forms/VideoSelection";
 import BaseModal from "./BaseModal";
 import Icon from "../icon/Icon";
 import { CiSettings } from "react-icons/ci";
@@ -18,6 +19,7 @@ export default function RoomSettingsModal() {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(false);
   const [title, setTitle] = useState("");
+  const [communityVoting, setCommunityVoting] = useState(false);
   const [category, setCategory] = useState("Movies");
   const [isPublic, setIsPublic] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<Record<
@@ -35,7 +37,8 @@ export default function RoomSettingsModal() {
     setTitle(customTitle);
     setCategory(roomCategory);
     setIsPublic(roomIsPublic);
-  }, [isOpen, customTitle, roomCategory, roomIsPublic]);
+    setCommunityVoting(room?.communityVoting ?? false);
+  }, [isOpen, customTitle, roomCategory, roomIsPublic, room?.communityVoting]);
 
   const handleSave = async () => {
     if (!room?.id) return;
@@ -63,6 +66,7 @@ export default function RoomSettingsModal() {
         title: result.data.title,
         category,
         isPublic,
+        communityVoting,
       };
 
       await updateRoom(request);
@@ -153,6 +157,7 @@ export default function RoomSettingsModal() {
           ))}
         </select>
         <FieldError errors={fieldErrors} name="category" />
+        <VideoSelection enabled={communityVoting} onChange={setCommunityVoting} disabled={isLoading} />
 
         <div className="flex flex-row gap-4 justify-center mt-2">
           <label className="flex items-center gap-1">

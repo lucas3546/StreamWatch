@@ -17,5 +17,6 @@ public interface IRoomRepository
 
     Task<IEnumerable<RoomCache>> GetPagedAsync(int pageNumber, int pageSize, RoomCategory category, bool includeNswf, RoomOrderBy orderBy, CancellationToken ct = default);
         
+    Task<IEnumerable<RoomCache>> GetLedRoomsAsync(string userId);
     Task<int> CountAsync(CancellationToken ct = default);
 }

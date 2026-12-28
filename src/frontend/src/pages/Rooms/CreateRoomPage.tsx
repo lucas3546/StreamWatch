@@ -1,3 +1,4 @@
+import VideoSelection from "../../components/forms/VideoSelection";
 import { getVideoSource } from "../../utils/videoSource";
 import { useState } from "react";
 import FormContainer from "../../components/forms/FormContainer";
@@ -12,6 +13,7 @@ import { mapZodErrors } from "../../utils/zodExtensions";
 
 export default function CreateRoomPage() {
   const [title, setTitle] = useState("");
+  const [communityVoting, setCommunityVoting] = useState(false);
   const [category, setCategory] = useState("Movies");
   const [provider, setProvider] = useState("youtube");
   const [media, setMedia] = useState<string | null>(null);
@@ -31,6 +33,7 @@ export default function CreateRoomPage() {
       category,
       ...getVideoSource(provider, videoUrl, media),
       isPublic: visibility,
+      communityVoting,
     };
 
     const result = createRoomSchema.safeParse(request);
@@ -99,6 +102,7 @@ export default function CreateRoomPage() {
           <option value="Sports">Sports</option>
         </select>
         <FieldError errors={fieldErrors} name="category" />
+        <VideoSelection enabled={communityVoting} onChange={setCommunityVoting} disabled={isLoading} />
 
         <label className="w-full text-neutral-300 text-sm">Provider</label>
         <select

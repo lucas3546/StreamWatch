@@ -69,6 +69,9 @@ public class RoomRepository : IRoomRepository
 
     public async Task<IEnumerable<RoomCache>> GetAllAsync(CancellationToken ct = default) => await _rooms.ToListAsync();
     
+    public async Task<IEnumerable<RoomCache>> GetLedRoomsAsync(string userId) =>
+        await _rooms.Where(room => room.LeaderAccountId == userId).ToListAsync();
+
     public async Task<int> CountAsync(CancellationToken ct = default) => await _rooms.CountAsync();
 
     public async Task<IEnumerable<RoomCache>> GetPagedAsync(

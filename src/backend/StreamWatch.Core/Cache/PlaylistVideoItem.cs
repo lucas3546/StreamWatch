@@ -37,3 +37,5 @@ public class PlaylistVideoItem
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public Guid? MediaId { get; set; }
 }
+
+public record PlaylistVote(string UserId, string PlaylistItemId);

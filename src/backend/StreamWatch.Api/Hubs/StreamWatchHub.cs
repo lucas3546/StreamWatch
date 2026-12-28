@@ -127,7 +127,17 @@ public class StreamWatchHub : Hub
     }
 
     [Authorize]
-    public async Task ChangeVideoRoomFromPlaylistItem(ChangeVideoFromPlaylistItemRequest request)
+    public async Task SetPlaylistVote(SetPlaylistVoteRequest request)
+    {
+        if (!Ulid.TryParse(request.RoomId, out _)) throw new HubException("Invalid room");
+        await using var lease = await _rooms.LockAsync(request.RoomId, Context.ConnectionAborted);
+        await RequireSession(request.RoomId);
+        var result = await _roomService.SetVoteAsync(request);
+        if (!result.IsSuccess) throw new HubException(result.Error?.Message);
+    }
+
+    [Authorize]
+    public async Task<bool> ChangeVideoRoomFromPlaylistItem(ChangeVideoFromPlaylistItemRequest request)
     {
         request.ValidateModel();
         await using var lease = await _rooms.LockAsync(request.RoomId, Context.ConnectionAborted);
@@ -138,7 +148,9 @@ public class StreamWatchHub : Hub
             throw new HubException(result.Error?.Message);
         }
 
-        await BroadcastPlayback(result.Data!, changedVideo: true);
+        if (result.Data!.VideoRevision == request.VideoRevision) return false;
+        await BroadcastPlayback(result.Data, changedVideo: true);
+        return true;
     }
 
     [Authorize]
@@ -178,7 +190,7 @@ public class StreamWatchHub : Hub
     private async Task RequireSession(string roomId)
     {
         var session = await _userSessionService.GetUserSessionAsync(Context.ConnectionId);
-        if (session?.RoomId != roomId)
+        if (session == null || session.RoomId != roomId || session.UserId != Context.UserIdentifier)
         {
             throw new HubException("Not connected to this room");
         }
@@ -208,7 +220,7 @@ public class StreamWatchHub : Hub
             playback.Id, playback.LeaderAccountId, playback.PlaylistItemId, playback.PlaybackVersion,
             playback.VideoRevision, playback.VideoUrl, playback.VideoProvider, playback.ThumbnailUrl,
             playback.CurrentVideoTime, playback.LastLeaderUpdateTime, playback.IsPaused, playback.MediaId,
-            room.Subtitle, room.Title, room.IsTitleAutomatic
+            room.Subtitle, room.Title, room.IsTitleAutomatic, room.VotingRound, room.Votes
         });
     }
 
@@ -236,7 +248,7 @@ public class StreamWatchHub : Hub
                 return;
             }
 
-            await _roomService.DecreaseUserCount(room);
+            await _roomService.DecreaseUserCount(room, session.UserId);
             await Clients.Group(roomId).SendAsync("UserLeftRoom", session.UserId);
             await Clients.Group(roomId).SendAsync("ReceiveMessage", new RoomMessageModel(true, $"{session.UserName} has left the room"));
 

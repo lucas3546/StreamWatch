@@ -42,7 +42,7 @@ public class RoomsController : ControllerBase
     [HttpPost("create")]
     [Authorize]
     [EnableRateLimiting("OnceEvery5Minutes")]
-    [SwaggerOperation(Description = "Omit the title or leave it blank to follow the current video. A custom title must contain 4 to 40 characters after trimming.")]
+    [SwaggerOperation(Description = "CommunityVoting defaults to false (leader only). Omit the title or leave it blank to follow the current video. A custom title must contain 4 to 40 characters after trimming.")]
     [ProducesResponseType(typeof(CreateRoomResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -56,7 +56,7 @@ public class RoomsController : ControllerBase
     }
 
     [HttpPut("update")]
-    [SwaggerOperation(Description = "Set a custom title of 4 to 40 characters after trimming. Omit the title or send null or blank to immediately resume following the current video.")]
+    [SwaggerOperation(Description = "Changing CommunityVoting clears votes. Omit it to preserve the mode. Set a custom title of 4 to 40 characters after trimming. Omit the title or send null or blank to immediately resume following the current video.")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -67,6 +67,21 @@ public class RoomsController : ControllerBase
 
         return response.ToActionResult(HttpContext);
     }
+
+    [Authorize]
+    [HttpGet("voting")]
+    [SwaggerOperation(Description = "List next-video settings for rooms you lead.")]
+    public async Task<ActionResult<IEnumerable<RoomVotingSettings>>> Voting() =>
+        Ok(await _roomService.GetVotingSettingsAsync());
+
+    [Authorize]
+    [HttpPut("{roomId}/voting")]
+    [SwaggerOperation(Description = "Leader only. Enable community voting or disable it for leader-only selection. Changing mode clears votes.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult> UpdateVoting(string roomId, [FromQuery, Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool enabled) =>
+        (await _roomService.UpdateVotingAsync(roomId, enabled)).ToActionResult(HttpContext);
 
     [HttpGet("paged")]
     [ProducesResponseType(typeof(PaginatedList<GetPagedRoomItemResponse>), StatusCodes.Status200OK)]

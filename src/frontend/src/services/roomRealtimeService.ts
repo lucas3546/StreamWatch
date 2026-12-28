@@ -9,14 +9,17 @@ export interface AddVideoToPlaylistType {
 
 export interface ChangeVideoFromPlaylistItemType {
   roomId: string;
-  playlistItemId: string;
+  playlistItemId: string | null;
+  videoRevision: number;
 }
 
 export const roomRealtimeService = (connection: HubConnection) => ({
   connectToRoom: (roomId: string, previousConnectionId: string | null) =>
     connection.invoke<void>("ConnectToRoom", roomId, previousConnectionId),
   changeVideoFromPlaylist: (request: ChangeVideoFromPlaylistItemType) =>
-    connection.invoke<void>("ChangeVideoRoomFromPlaylistItem", request),
+    connection.invoke<boolean>("ChangeVideoRoomFromPlaylistItem", request),
+  setVote: (roomId: string, votingRound: number, playlistItemId: string | null) =>
+    connection.invoke<void>("SetPlaylistVote", { roomId, votingRound, playlistItemId }),
   requestTimestampToOwner: (roomId: string) =>
     connection.invoke<void>("RequestCurrentTimestampToOwner", roomId),
   async clockOffset() {

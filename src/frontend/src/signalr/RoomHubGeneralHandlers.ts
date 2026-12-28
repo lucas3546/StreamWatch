@@ -29,6 +29,12 @@ export class RoomHubGeneralHandlers {
     });
   };
 
+  private onVotes = (update: Pick<RoomState, "id" | "votingRound" | "votes">) => {
+    const { room, joined } = useRoomStore.getState();
+    if (!joined || !room || room.id !== update.id || room.votingRound !== update.votingRound) return;
+    useRoomStore.setState({ room: { ...room, votes: update.votes } });
+  };
+
   private onRoomUpdated = (model: RoomUpdatedModel) => {
     const { room } = useRoomStore.getState();
     if (!room || room.id !== this.roomId) return;
@@ -39,6 +45,9 @@ export class RoomHubGeneralHandlers {
         title: model.title ?? room.title,
         isTitleAutomatic: model.isTitleAutomatic ?? room.isTitleAutomatic,
         category: model.category ?? room.category,
+        communityVoting: model.communityVoting ?? room.communityVoting,
+        votingRound: model.votingRound ?? room.votingRound,
+        votes: model.votingRound > room.votingRound ? [] : room.votes,
         isPublic: model.isPublic ?? room.isPublic,
       },
     });
@@ -61,12 +70,14 @@ export class RoomHubGeneralHandlers {
   };
 
   public registerAll() {
+    this.connection.on("PlaylistVotesUpdated", this.onVotes);
     this.connection.on("RoomJoined", this.onJoined);
     this.connection.on("RoomUpdated", this.onRoomUpdated);
     this.connection.on("RoomVideoStateUpdated", this.onPlayback);
   }
 
   public unregisterAll() {
+    this.connection.off("PlaylistVotesUpdated", this.onVotes);
     this.connection.off("RoomJoined", this.onJoined);
     this.connection.off("RoomUpdated", this.onRoomUpdated);
     this.connection.off("RoomVideoStateUpdated", this.onPlayback);

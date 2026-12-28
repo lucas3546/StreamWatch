@@ -139,3 +139,26 @@ test("room title and mode follow server updates and reconnects", () => {
   assert.equal(state().room.title, "Latest video");
   assert.equal(document.title, "Room: Latest video");
 });
+
+test("vote snapshots do not restart playback and expire with the round", () => {
+  const key = state().playerKey;
+  const votes = [{ userId: "b", playlistItemId: "two" }];
+  hub.emit("RoomJoined", { ...room, communityVoting: true, votingRound: 0, votes }, []);
+  assert.deepEqual(state().room.votes, votes);
+  hub.emit("PlaylistVotesUpdated", { id: room.id, votingRound: 0, votes: [] });
+  assert.deepEqual(state().room.votes, []);
+  hub.emit("PlaylistVotesUpdated", { id: room.id, votingRound: 0, votes });
+  assert.deepEqual(state().room.votes, votes);
+  assert.equal(state().playerKey, key);
+  hub.emit("RoomVideoStateUpdated", {
+    ...room, playbackVersion: 4, videoRevision: 2, votingRound: 1, votes: [],
+  });
+  hub.emit("PlaylistVotesUpdated", { id: room.id, votingRound: 0, votes });
+  assert.deepEqual(state().room.votes, []);
+  hub.emit("PlaylistVotesUpdated", { id: room.id, votingRound: 1, votes });
+  hub.emit("RoomUpdated", { communityVoting: false, votingRound: 2 });
+  assert.deepEqual(state().room.votes, []);
+  assert.equal(state().room.communityVoting, false);
+  hub.emit("RoomJoined", { ...room, communityVoting: true, votingRound: 3, votes }, []);
+  assert.deepEqual(state().room.votes, votes);
+});

@@ -20,6 +20,7 @@ public class IndexCreationService(RedisConnectionProvider provider) : IHostedSer
         foreach (var room in await rooms.Where(x => x.UsersCount > 0).ToListAsync(cancellationToken))
         {
             room.UsersCount = 0;
+            room.ResetVotes();
             room.EmptySince = DateTimeOffset.UtcNow;
             room.IsPaused = true;
             room.PlaybackVersion++;

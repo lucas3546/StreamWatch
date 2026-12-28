@@ -3,4 +3,6 @@ export interface RoomUpdatedModel {
   isTitleAutomatic: boolean;
   category: string;
   isPublic: boolean;
+  communityVoting: boolean;
+  votingRound: number;
 }

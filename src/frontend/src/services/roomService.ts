@@ -8,6 +8,7 @@ export interface CreateRoomRequest {
   videoUrl: string | null;
   mediaId: string | null;
   isPublic: boolean;
+  communityVoting: boolean;
 }
 
 export interface CreateRoomResponse {
@@ -19,6 +20,7 @@ export interface UpdateRoomRequest {
   title?: string | null;
   category: string;
   isPublic: boolean;
+  communityVoting: boolean;
 }
 
 export interface GetPagedRoomsRequest {
@@ -114,4 +116,18 @@ export async function updateRoom(data: UpdateRoomRequest): Promise<void> {
 
 export async function removeRoom(targetRoomId: string): Promise<void> {
   return api.delete(`/rooms/remove/${targetRoomId}`).then((res) => res.data);
+}
+
+export interface RoomVotingSettings {
+  id: string;
+  title: string;
+  communityVoting: boolean;
+}
+
+export async function getVotingSettings() {
+  return (await api.get<RoomVotingSettings[]>("/rooms/voting")).data;
+}
+
+export async function updateVoting(id: string, enabled: boolean) {
+  await api.put(`/rooms/${id}/voting`, null, { params: { enabled } });
 }

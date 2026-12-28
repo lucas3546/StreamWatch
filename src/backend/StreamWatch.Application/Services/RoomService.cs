@@ -48,6 +48,7 @@ public class RoomService : IRoomService
 
         var room = new RoomCache()
         {
+            CommunityVoting = request.CommunityVoting,
             Category = request.Category,
             IsPaused = true,
             IsPublic = request.IsPublic,
@@ -137,13 +138,42 @@ public class RoomService : IRoomService
         room.Title = request.Title ?? GetAutomaticTitle(currentVideo?.VideoTitle);
         room.Category = request.Category;
         room.IsPublic = request.IsPublic;
+        return await SaveSettingsAsync(room, request.CommunityVoting);
+    }
+
+    public async Task<IEnumerable<RoomVotingSettings>> GetVotingSettingsAsync()
+    {
+        ArgumentException.ThrowIfNullOrEmpty(_user.Id);
+        var rooms = await _roomRepository.GetLedRoomsAsync(_user.Id);
+        return rooms.Select(room => new RoomVotingSettings(room.Id.ToString(), room.Title, room.CommunityVoting));
+    }
+
+    public async Task<Result> UpdateVotingAsync(string roomId, bool enabled)
+    {
+        if (!Ulid.TryParse(roomId, out var id) || id.ToString() != roomId)
+            return Result.Failure(new ValidationError("Invalid room id"));
+        await using var lease = await _roomRepository.LockAsync(roomId);
+        var room = await _roomRepository.GetByIdAsync(roomId);
+        if (room == null) return Result.Failure(new NotFoundError("Room not found"));
+        if (room.LeaderAccountId != _user.Id)
+            return Result.Failure(new ValidationError("Only the leader can change voting"));
+        return await SaveSettingsAsync(room, enabled);
+    }
+
+    private async Task<Result> SaveSettingsAsync(RoomCache room, bool? enabled)
+    {
+        if (enabled.HasValue && enabled.Value != room.CommunityVoting)
+        {
+            room.CommunityVoting = enabled.Value;
+            room.ResetVotes();
+        }
 
         await _roomRepository.UpdateAsync(room);
 
         await _realtimeMessengerService.SendToGroupAsync(room.Id.ToString(), "RoomUpdated",
-            new RoomUpdatedModel(room.Title, room.Category.ToString(), room.IsPublic, room.IsTitleAutomatic));
+            new RoomUpdatedModel(room.Title, room.Category.ToString(), room.IsPublic, room.IsTitleAutomatic, room.CommunityVoting, room.VotingRound));
 
-        _logger.LogInformation("Room updated successfully: RoomId={RoomId}, UserId={UserId}, Title={Title}", room.Id, _user.Id, request.Title);
+        _logger.LogInformation("Room updated successfully: RoomId={RoomId}, UserId={UserId}, Title={Title}", room.Id, _user.Id, room.Title);
 
         return Result.Success();
     }
@@ -196,6 +226,26 @@ public class RoomService : IRoomService
 
     }
 
+    public async Task<Result> SetVoteAsync(SetPlaylistVoteRequest request)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(_user.Id);
+        var room = await _roomRepository.GetByIdAsync(request.RoomId);
+        if (room == null) return Result.Failure(new NotFoundError("Room not found"));
+        var previous = room.Votes.Find(vote => vote.UserId == _user.Id);
+        if (!room.SetVote(_user.Id, request.VotingRound, request.PlaylistItemId))
+            return Result.Failure(new ValidationError("Vote not allowed"));
+        if (previous?.PlaylistItemId != request.PlaylistItemId)
+        {
+            await _roomRepository.UpdateAsync(room);
+            await SendVotesAsync(room);
+        }
+        return Result.Success();
+    }
+
+    private Task SendVotesAsync(RoomCache room) =>
+        _realtimeMessengerService.SendToGroupAsync(room.Id.ToString(), "PlaylistVotesUpdated",
+            new { room.Id, room.VotingRound, room.Votes });
+
     public async Task<Result<RoomCache>> ChangeVideoFromPlaylistItemAsync(ChangeVideoFromPlaylistItemRequest request)
     {
         var room = await _roomRepository.GetByIdAsync(request.RoomId);
@@ -204,7 +254,13 @@ public class RoomService : IRoomService
 
         if(room.LeaderAccountId != _user.Id) return Result<RoomCache>.Failure(new ValidationError("You are not the leader of this room"));
 
-        var videoItem = room.PlaylistVideoItems.FirstOrDefault(x => x.Id == request.PlaylistItemId);
+        if (request.VideoRevision != room.VideoRevision)
+            return Result<RoomCache>.Failure(new ValidationError("Video has changed"));
+
+        var automatic = request.PlaylistItemId == null;
+        var videoItem = automatic ? room.NextVideo() :
+            room.PlaylistVideoItems.FirstOrDefault(x => x.Id == request.PlaylistItemId);
+        if (automatic && videoItem == null) return Result<RoomCache>.Success(room);
 
         if (videoItem is null) return Result<RoomCache>.Failure(new NotFoundError("Playlist item not found"));
         Media? video = null;
@@ -226,7 +282,8 @@ public class RoomService : IRoomService
         room.VideoProvider = videoItem.Provider;
         room.ThumbnailUrl = videoItem.ThumbnailUrl;
         room.CurrentVideoTime = 0;
-        room.IsPaused = true;
+        room.IsPaused = !room.CommunityVoting;
+        room.ResetVotes();
 
         await _roomRepository.UpdateAsync(room);
 
@@ -254,10 +311,12 @@ public class RoomService : IRoomService
 
     public async Task<RoomCache> ChangeRoomLeader(string userId, RoomCache room)
     {
+        var removed = room.Votes.RemoveAll(vote => vote.UserId == userId);
         room.LeaderAccountId = userId;
         room.PlaybackVersion++;
 
         await _roomRepository.UpdateAsync(room);
+        if (removed > 0) await SendVotesAsync(room);
 
         return room;
     }
@@ -272,8 +331,9 @@ public class RoomService : IRoomService
         return room;
     }
 
-    public async Task<RoomCache> DecreaseUserCount(RoomCache room)
+    public async Task<RoomCache> DecreaseUserCount(RoomCache room, string userId)
     {
+        var removed = room.Votes.RemoveAll(vote => vote.UserId == userId);
         room.UsersCount--;
 
         if (room.UsersCount <= 0)
@@ -282,10 +342,11 @@ public class RoomService : IRoomService
             room.IsPaused = true;
             room.PlaybackVersion++;
             room.EmptySince = DateTimeOffset.UtcNow;
+            room.ResetVotes();
         }
 
-
         await _roomRepository.UpdateAsync(room);
+        if (removed > 0) await SendVotesAsync(room);
         
         return room;
     }

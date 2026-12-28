@@ -5,6 +5,7 @@ namespace StreamWatch.Application.Requests;
 
 public record CreateRoomRequest
 {
+    public bool CommunityVoting { get; init; }
     private readonly string? _title;
 
     [Length(4, 40)]

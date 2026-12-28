@@ -12,6 +12,9 @@ export interface RoomState {
   videoUrl: string;
   thumbnailUrl: string;
   isPublic: boolean;
+  communityVoting: boolean;
+  votingRound: number;
+  votes: { userId: string; playlistItemId: string }[];
   videoProvider: string;
   leaderAccountId: string;
   playlistItemId: string | null;
@@ -29,4 +32,4 @@ export type PlaybackState = Pick<RoomState,
   "id" | "leaderAccountId" | "playlistItemId" | "playbackVersion" | "videoRevision" |
   "mediaId" | "subtitle" | "videoUrl" | "videoProvider" | "thumbnailUrl" | "currentVideoTime" |
   "lastLeaderUpdateTime" | "isPaused"
-> & Partial<Pick<RoomState, "title" | "isTitleAutomatic">>;
+> & Partial<Pick<RoomState, "title" | "isTitleAutomatic" | "votingRound" | "votes">>;
