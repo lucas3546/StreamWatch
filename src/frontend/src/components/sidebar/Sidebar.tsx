@@ -1,3 +1,7 @@
+import { useEffect, useRef } from "react";
+import { useSignalR } from "../../hooks/useSignalR";
+import { useCategoryStore } from "../../stores/categoryStore";
+import ManageCategoriesModal from "../modals/ManageCategoriesModal";
 import type { Dispatch, SetStateAction } from "react";
 import { BiSolidCategory, BiSolidHome, BiTrendingUp } from "react-icons/bi";
 import SidebarItemLink from "./SidebarItemlink";
@@ -23,6 +27,18 @@ export default function Sidebar({
 }: SidebarProps) {
   const { user } = useUser();
   const navigate = useNavigate();
+  const canModerate = user?.role === "Admin" || user?.role === "Mod";
+  const { connection } = useSignalR();
+  const connectedBefore = useRef(false);
+
+  useEffect(() => {
+    const { load, replace, status } = useCategoryStore.getState();
+    if (status === "idle" || (connection && connectedBefore.current)) void load();
+    if (!connection) return;
+    connectedBefore.current = true;
+    connection.on("CategoriesUpdated", replace);
+    return () => connection.off("CategoriesUpdated", replace);
+  }, [connection]);
   return (
     <>
       {sidebarIsOpen && (
@@ -58,7 +74,8 @@ export default function Sidebar({
             href="/trending"
           ></SidebarItemLink>
           <SidebarDropdown icon={BiSolidCategory} label="Categories">
-            <SidebarCategoriesItems></SidebarCategoriesItems>
+            {canModerate && <ManageCategoriesModal />}
+            <SidebarCategoriesItems />
           </SidebarDropdown>
         </div>
         {user && (
@@ -75,7 +92,7 @@ export default function Sidebar({
             ></SidebarItemLink>
           </>
         )}
-        {(user?.role == "Admin" || user?.role == "Mod") && (
+        {canModerate && (
           <SidebarItemLink
             icon={IoIosFlag}
             label="Reports"

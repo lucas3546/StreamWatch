@@ -17,10 +17,12 @@ public class ApplicationDbContext : IdentityDbContext<Account>, IApplicationDbCo
     {
         base.OnModelCreating(modelBuilder);                
         
+        modelBuilder.ApplyConfiguration(new CategoryConfiguration());
         modelBuilder.ApplyConfiguration(new NotificationConfiguration());
         modelBuilder.ApplyConfiguration(new MediaSubtitleConfiguration());
     } 
     
+    public DbSet<Category> Categories => Set<Category>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Media> Media => Set<Media>();
     public DbSet<Ban> Bans => Set<Ban>();

@@ -1,3 +1,4 @@
+import { useCategoryName } from "../../stores/categoryStore";
 import { useState } from "react";
 import BaseModal from "./BaseModal";
 import Icon from "../icon/Icon";
@@ -6,6 +7,7 @@ import { useRoomStore } from "../../stores/roomStore";
 export default function RoomInfoModal() {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const room = useRoomStore((state) => state.room);
+  const categoryName = useCategoryName(room?.category);
   const openButtonContent = (
     <>
       <Icon icon={IoMdInformationCircleOutline} />
@@ -49,7 +51,7 @@ export default function RoomInfoModal() {
             Category
           </span>
           <span className="text-sm font-semibold text-neutral-200">
-            {room?.category}
+            {categoryName}
           </span>
         </div>
 

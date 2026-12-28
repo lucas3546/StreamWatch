@@ -1,3 +1,5 @@
+import CategorySelect from "../../components/forms/CategorySelect";
+import { useCategoryStore } from "../../stores/categoryStore";
 import VideoSelection from "../../components/forms/VideoSelection";
 import { getVideoSource } from "../../utils/videoSource";
 import { useState } from "react";
@@ -14,7 +16,12 @@ import { mapZodErrors } from "../../utils/zodExtensions";
 export default function CreateRoomPage() {
   const [title, setTitle] = useState("");
   const [communityVoting, setCommunityVoting] = useState(false);
-  const [category, setCategory] = useState("Movies");
+  const categories = useCategoryStore(state => state.categories);
+  const [selectedCategory, setCategory] = useState("");
+  const defaultCategory = categories[0]?.id ?? "";
+  const category = selectedCategory
+    ? categories.find(item => item.id === selectedCategory)?.id ?? ""
+    : defaultCategory;
   const [provider, setProvider] = useState("youtube");
   const [media, setMedia] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
@@ -86,21 +93,7 @@ export default function CreateRoomPage() {
         />
         <FieldError errors={fieldErrors} name="title" />
 
-        <label className="w-full text-neutral-300 text-sm">Category</label>
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="w-full bg-neutral-800 border border-neutral-700
-                     rounded-xl px-4 py-2 focus:outline-none
-                     focus:ring-2 focus:ring-accent/50 focus:border-accent"
-        >
-          <option value="Movies">Movies</option>
-          <option value="Series">Series</option>
-          <option value="Music">Music</option>
-          <option value="Anime">Anime</option>
-          <option value="Videos">Videos</option>
-          <option value="Sports">Sports</option>
-        </select>
+        <CategorySelect value={category} onChange={setCategory} />
         <FieldError errors={fieldErrors} name="category" />
         <VideoSelection enabled={communityVoting} onChange={setCommunityVoting} disabled={isLoading} />
 
@@ -199,6 +192,7 @@ export default function CreateRoomPage() {
         ) : (
           <button
             type="submit"
+            disabled={!category}
             className="w-full mt-2 py-2 rounded-xl bg-neutral-700
                        hover:bg-neutral-600 transition-all font-semibold
                        cursor-pointer"

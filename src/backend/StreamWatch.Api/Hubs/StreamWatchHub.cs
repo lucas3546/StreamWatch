@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.Mvc;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Models;
 using StreamWatch.Application.Requests;
 using StreamWatch.Core.Cache;
 using StreamWatch.Core.Constants;
-using StreamWatch.Core.Enums;
 
 namespace StreamWatch.Api.Hubs;
 
@@ -37,28 +37,22 @@ public class StreamWatchHub : Hub
         await base.OnConnectedAsync();
     }
 
-    public async Task JoinRoomCreatedCategoryGroup(string category)
+    public async Task JoinRoomCreatedCategoryGroup(string category, [FromServices] ICategoryService categories)
     {
-        if (!Enum.TryParse<RoomCategory>(category, ignoreCase: true, out var parsed))
-        {
-            throw new HubException("Invalid category");
-        }
-
-        var normalized = parsed.ToString();
-
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"RoomCreated:{normalized}");
+        if (string.IsNullOrWhiteSpace(category) || category.Length > 32) throw new HubException("Invalid category");
+        var id = await categories.ResolveIdAsync(category, allowAll: true);
+        if (id == null) throw new HubException("Invalid category");
+        var group = $"RoomCreated:{id}";
+        await Groups.AddToGroupAsync(Context.ConnectionId, group);
+        Context.Items[group.ToUpperInvariant()] = group;
     }
 
     public async Task LeaveRoomCreatedCategoryGroup(string category)
     {
-        if (!Enum.TryParse<RoomCategory>(category, ignoreCase: true, out var parsed))
-        {
-            throw new HubException("Invalid category");
-        }
-
-        var normalized = parsed.ToString();
-
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"RoomCreated:{normalized}");
+        // The category may have been deleted since the subscription.
+        var key = $"RoomCreated:{category}".ToUpperInvariant();
+        if (Context.Items.Remove(key, out var value) && value is string group)
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, group);
     }
 
     [Authorize]

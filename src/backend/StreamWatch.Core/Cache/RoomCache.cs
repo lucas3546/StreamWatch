@@ -1,6 +1,4 @@
-using System.Text.Json.Serialization;
 using Redis.OM.Modeling;
-using StreamWatch.Core.Enums;
 
 namespace StreamWatch.Core.Cache;
 
@@ -57,8 +55,7 @@ public class RoomCache
     // Existing Redis documents default to custom titles.
     public bool IsTitleAutomatic { get; set; }
     [Indexed]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
-    public RoomCategory Category { get; set; }
+    public string Category { get; set; } = "";
     [Indexed]
     public string VideoUrl { get; set; }
     [Indexed]

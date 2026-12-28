@@ -15,7 +15,7 @@ public class RealtimeMessengerService : IRealtimeMessengerService
     }
     public Task BroadcastAsync(string method, params object[] args)
     {
-        throw new NotImplementedException();
+        return _hubContext.Clients.All.SendCoreAsync(method, args);
     }
 
     public async Task SendToGroupAsync(string group, string method, object obj)

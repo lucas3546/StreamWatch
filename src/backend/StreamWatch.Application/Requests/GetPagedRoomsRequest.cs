@@ -11,7 +11,8 @@ public record GetPagedRoomsRequest
     [Range(1, 30)]
     public required int PageSize {get;init;}
     
-    public required RoomCategory Category { get; init; }
+    [Required, MaxLength(32)]
+    public required string Category { get; init; }
     
     public bool IncludeNswf { get; init; }
     

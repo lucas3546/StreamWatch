@@ -358,3 +358,93 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    CREATE TABLE "Categories" (
+        "Id" character varying(32) NOT NULL,
+        "Name" character varying(40) NOT NULL,
+        "NormalizedName" character varying(40) NOT NULL,
+        "CreatedAt" timestamp with time zone NOT NULL,
+        "CreatedBy" text,
+        "LastModifiedAt" timestamp with time zone,
+        "LastModifiedBy" text,
+        CONSTRAINT "PK_Categories" PRIMARY KEY ("Id")
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    CREATE UNIQUE INDEX "IX_Categories_NormalizedName" ON "Categories" ("NormalizedName");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Movies', 'Movies', 'MOVIES', TIMESTAMPTZ '1970-01-01T00:00:00+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Series', 'Series', 'SERIES', TIMESTAMPTZ '1970-01-01T00:00:01+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Music', 'Music', 'MUSIC', TIMESTAMPTZ '1970-01-01T00:00:02+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Anime', 'Anime', 'ANIME', TIMESTAMPTZ '1970-01-01T00:00:03+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Videos', 'Videos', 'VIDEOS', TIMESTAMPTZ '1970-01-01T00:00:04+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Sports', 'Sports', 'SPORTS', TIMESTAMPTZ '1970-01-01T00:00:05+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "Categories" ("Id", "Name", "NormalizedName", "CreatedAt")
+    VALUES ('Nsfw', 'Nsfw', 'NSFW', TIMESTAMPTZ '1970-01-01T00:00:06+00:00');
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261228031230_AddCategories') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261228031230_AddCategories', '11.0.1');
+    END IF;
+END $EF$;
+COMMIT;
+

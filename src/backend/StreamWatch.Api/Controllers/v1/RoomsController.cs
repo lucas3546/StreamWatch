@@ -5,6 +5,7 @@ using StreamWatch.Api.Infraestructure.Extensions;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Models;
 using StreamWatch.Application.Requests;
+using StreamWatch.Application.Services;
 using StreamWatch.Application.Responses;
 using StreamWatch.Core.Cache;
 using Swashbuckle.AspNetCore.Annotations;
@@ -42,7 +43,7 @@ public class RoomsController : ControllerBase
     [HttpPost("create")]
     [Authorize]
     [EnableRateLimiting("OnceEvery5Minutes")]
-    [SwaggerOperation(Description = "CommunityVoting defaults to false (leader only). Omit the title or leave it blank to follow the current video. A custom title must contain 4 to 40 characters after trimming.")]
+    [SwaggerOperation(Description = "Category must be an id returned by GET /v1/categories. CommunityVoting defaults to false (leader only). Omit the title or leave it blank to follow the current video. A custom title must contain 4 to 40 characters after trimming.")]
     [ProducesResponseType(typeof(CreateRoomResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -56,7 +57,7 @@ public class RoomsController : ControllerBase
     }
 
     [HttpPut("update")]
-    [SwaggerOperation(Description = "Changing CommunityVoting clears votes. Omit it to preserve the mode. Set a custom title of 4 to 40 characters after trimming. Omit the title or send null or blank to immediately resume following the current video.")]
+    [SwaggerOperation(Description = "Category must be an id returned by GET /v1/categories. Changing CommunityVoting clears votes. Omit it to preserve the mode. Set a custom title of 4 to 40 characters after trimming. Omit the title or send null or blank to immediately resume following the current video.")]
     [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -84,6 +85,7 @@ public class RoomsController : ControllerBase
         (await _roomService.UpdateVotingAsync(roomId, enabled)).ToActionResult(HttpContext);
 
     [HttpGet("paged")]
+    [SwaggerOperation(Description = "Filter by category id or All. Response categories are stable ids.")]
     [ProducesResponseType(typeof(PaginatedList<GetPagedRoomItemResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PaginatedList<GetPagedRoomItemResponse>>> GetPaged([FromQuery] GetPagedRoomsRequest request)
@@ -192,9 +194,9 @@ public class RoomsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult> Remove(string roomId)
+    public async Task<ActionResult> Remove(string roomId, [FromServices] RoomClosureService closure)
     {
-        var result = await _roomService.RemoveRoom(roomId);
+        var result = await closure.CloseAsync(roomId);
 
         return result.ToActionResult(HttpContext);
     }

@@ -7,6 +7,7 @@ using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Core.Cache;
 using StreamWatch.Core.Constants;
 using StreamWatch.Core.Enums;
+using StreamWatch.Core.Entities;
 
 namespace StreamWatch.Infraestructure.Repositories;
 
@@ -74,10 +75,13 @@ public class RoomRepository : IRoomRepository
 
     public async Task<int> CountAsync(CancellationToken ct = default) => await _rooms.CountAsync();
 
+    public async Task<IEnumerable<RoomCache>> GetByCategoryAsync(string id) =>
+        await _rooms.Where(room => room.Category == id).ToListAsync();
+
     public async Task<IEnumerable<RoomCache>> GetPagedAsync(
         int pageNumber,
         int pageSize,
-        RoomCategory category,
+        string category,
         bool includeNswf,
         RoomOrderBy orderBy,
         CancellationToken ct = default)
@@ -89,14 +93,14 @@ public class RoomRepository : IRoomRepository
             query = query.Where(r => r.IsPublic);
         }
 
-        if (category != RoomCategory.All)
+        if (category != Category.All)
         {
             query = query.Where(r => r.Category == category);
         }
 
         if (!includeNswf)
         {
-            query = query.Where(r => r.Category != RoomCategory.Nsfw);
+            query = query.Where(r => r.Category != Category.Restricted);
         }
 
         query = orderBy switch

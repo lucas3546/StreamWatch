@@ -19,6 +19,8 @@ public static class ConfigureServices
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IAccountStorageService, AccountStorageService>();
         services.AddScoped<IUserSessionService, UserSessionService>();
+        services.AddScoped<RoomClosureService>();
+        services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IRoomInvitationService, RoomInvitationService>();
         services.AddScoped<IReportService, ReportService>();

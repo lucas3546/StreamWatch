@@ -1,3 +1,4 @@
+import { useCategoryName } from "../../stores/categoryStore";
 import PlaylistModal from "../modals/Playlist/PlaylistModal";
 
 import { useRoomStore } from "../../stores/roomStore";
@@ -12,6 +13,7 @@ import { useUser } from "../../contexts/UserContext";
 
 export default function RoomBottomBar() {
   const room = useRoomStore((state) => state.room);
+  const categoryName = useCategoryName(room?.category);
   const isLeader = useRoomStore((state) => state.isLeader);
   const { user } = useUser();
 
@@ -41,12 +43,12 @@ export default function RoomBottomBar() {
 
       <div className="hidden md:flex items-center gap-3 text-sm flex-shrink-0 overflow-hidden">
         <div
-          title={room?.category ?? "—"}
+          title={categoryName}
           className="flex items-center gap-1 bg-neutral-800 px-2 py-1 rounded-md border border-neutral-700 whitespace-nowrap"
         >
           <span className="text-neutral-400">Category:</span>
           <span className="font-medium text-white">
-            {room?.category ?? "—"}
+            {categoryName}
           </span>
         </div>
 

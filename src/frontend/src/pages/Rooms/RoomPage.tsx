@@ -48,6 +48,12 @@ export default function RoomPage() {
     const chatHandlers = new RoomHubChatHandlers(connection, userId);
     const playlistHandlers = new RoomHubPlaylistHandlers(connection);
 
+    const onRoomClosed = (closedRoomId: string) => {
+      if (closedRoomId !== roomId) return;
+      useRoomStore.getState().reset();
+      window.location.replace("/");
+    };
+    connection.on("RoomClosed", onRoomClosed);
     generalHandlers.registerAll();
     userHandlers.registerAll();
     chatHandlers.registerAll();
@@ -76,6 +82,7 @@ export default function RoomPage() {
     return () => {
       active = false;
       useRoomStore.setState({ joined: false, liveButtonAlive: "sync" });
+      connection.off("RoomClosed", onRoomClosed);
       generalHandlers.unregisterAll();
       userHandlers.unregisterAll();
       chatHandlers.unregisterAll();

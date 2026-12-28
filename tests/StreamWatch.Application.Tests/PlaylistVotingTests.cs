@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Requests;
+using StreamWatch.Application.Common.Models;
 using StreamWatch.Application.Services;
 using StreamWatch.Core.Cache;
 using StreamWatch.Core.Enums;
@@ -35,18 +36,18 @@ public class PlaylistVotingTests
         Assert.SkipUnless(Environment.GetEnvironmentVariable("STREAMWATCH_TEST_ROOM_CREATE") == "1",
             "Set STREAMWATCH_TEST_ROOM_CREATE=1 to exercise YouTube room creation.");
         var services = new Services(room, "leader");
-        var service = new RoomService(null!, services, services, null!, null!, null!,
+        var service = new RoomService(null!, services, services, services, null!, null!,
             NullLogger<RoomService>.Instance, services, services);
         var result = await service.CreateRoomAsync(new CreateRoomRequest
         {
-            Category = RoomCategory.Movies, Provider = RoomVideoProvider.YouTube,
+            Category = "Movies", Provider = RoomVideoProvider.YouTube,
             VideoUrl = "https://youtu.be/abcdefghijk", CommunityVoting = enabled
         });
         Assert.True(result.IsSuccess);
         Assert.Equal(enabled, services.Created!.CommunityVoting);
         var update = await service.UpdateRoomAsync(new UpdateRoomRequest
         {
-            Id = room.Id.ToString(), Category = RoomCategory.Movies, IsPublic = false,
+            Id = room.Id.ToString(), Category = "Movies", IsPublic = false,
             CommunityVoting = !enabled
         });
         Assert.True(update.IsSuccess);
@@ -95,7 +96,7 @@ public class PlaylistVotingTests
     private RoomService Service(string userId)
     {
         var services = new Services(room, userId);
-        return new RoomService(null!, services, services, null!, null!, null!,
+        return new RoomService(null!, services, services, services, null!, null!,
             NullLogger<RoomService>.Instance, null!, services);
     }
 
@@ -225,8 +226,13 @@ public class PlaylistVotingTests
     }
 
     private sealed class Services(RoomCache room, string userId) :
-        ICurrentUserService, IRoomRepository, IRealtimeMessengerService, IAsyncDisposable, IEventBus
+        ICurrentUserService, IRoomRepository, IRealtimeMessengerService, IAsyncDisposable, IEventBus, ICategoryService
     {
+        public Task<string?> ResolveIdAsync(string id, bool allowAll = false) => Task.FromResult<string?>(id);
+        public Task<List<CategoryModel>> ListAsync() => throw new NotSupportedException();
+        public Task<Result<List<CategoryModel>>> SaveAsync(string? id, CategoryRequest request) => throw new NotSupportedException();
+        public Task<Result<List<CategoryModel>>> DeleteAsync(string id) => throw new NotSupportedException();
+        public Task<IEnumerable<RoomCache>> GetByCategoryAsync(string id) => throw new NotSupportedException();
         public string Id => userId;
         public string? Name => userId;
         public string? Role => null;
@@ -251,7 +257,7 @@ public class PlaylistVotingTests
         public Task<IEnumerable<RoomCache>> GetAllAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task<IEnumerable<RoomCache>> GetEmptyRooms() => throw new NotSupportedException();
         public Task<IEnumerable<RoomCache>> GetLedRoomsAsync(string id) => throw new NotSupportedException();
-        public Task<IEnumerable<RoomCache>> GetPagedAsync(int page, int size, RoomCategory category, bool nsfw, RoomOrderBy order, CancellationToken ct) => throw new NotSupportedException();
+        public Task<IEnumerable<RoomCache>> GetPagedAsync(int page, int size, string category, bool nsfw, RoomOrderBy order, CancellationToken ct) => throw new NotSupportedException();
         public Task<int> CountAsync(CancellationToken ct) => throw new NotSupportedException();
         public Task SendToUserAsync(string id, string method, params object[] args) => throw new NotSupportedException();
         public Task SendToUsersAsync(string a, string b, string method, object obj) => throw new NotSupportedException();

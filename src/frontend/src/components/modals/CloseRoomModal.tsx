@@ -25,8 +25,6 @@ const CloseRoomModal = () => {
             return;
         }
 
-        window.location.replace("/");
-
     }
     const footerButtons = (
         <button

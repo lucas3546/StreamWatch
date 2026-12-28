@@ -17,6 +17,7 @@ public record UpdateRoomRequest{
         init => _title = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
-    public required RoomCategory Category {get; init;}
+    [Required, MaxLength(32)]
+    public required string Category { get; init; }
     public required bool IsPublic {get; init;}
 };

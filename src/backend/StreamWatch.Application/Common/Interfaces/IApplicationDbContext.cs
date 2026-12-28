@@ -6,6 +6,7 @@ namespace StreamWatch.Application.Common.Interfaces;
 public interface IApplicationDbContext
 {
     
+    DbSet<Category> Categories { get; }
     DbSet<Friendship> Friendships { get; }
     DbSet<Media> Media { get; }
     DbSet<Notification> Notifications { get; }

@@ -15,7 +15,8 @@ public record CreateRoomRequest
         init => _title = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
-    public RoomCategory Category  { get; init; }
+    [Required, MaxLength(32)]
+    public string Category { get; init; } = "";
     public RoomVideoProvider Provider { get; init; }
     [Length(1, 300)]
     public string? VideoUrl { get; init; }

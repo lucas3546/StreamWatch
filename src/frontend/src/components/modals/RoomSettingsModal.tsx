@@ -1,3 +1,5 @@
+import CategorySelect from "../forms/CategorySelect";
+import { useCategoryStore } from "../../stores/categoryStore";
 import VideoSelection from "../forms/VideoSelection";
 import BaseModal from "./BaseModal";
 import Icon from "../icon/Icon";
@@ -7,7 +9,6 @@ import { CgSpinnerTwo } from "react-icons/cg";
 import { FaSave } from "react-icons/fa";
 import { updateRoom, type UpdateRoomRequest } from "../../services/roomService";
 import { useRoomStore } from "../../stores/roomStore";
-import { categories } from "../types/CategoryType";
 import { updateRoomSchema } from "../schemas/updateRoomSchema";
 import { FieldError } from "../errors/FieldError";
 import { mapZodErrors } from "../../utils/zodExtensions";
@@ -20,7 +21,10 @@ export default function RoomSettingsModal() {
   const [isLoading, setIsLoading] = useState(false);
   const [title, setTitle] = useState("");
   const [communityVoting, setCommunityVoting] = useState(false);
-  const [category, setCategory] = useState("Movies");
+  const categories = useCategoryStore(state => state.categories);
+  const [selectedCategory, setCategory] = useState("");
+  const category = categories.some(item => item.id === selectedCategory)
+    ? selectedCategory : "";
   const [isPublic, setIsPublic] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<Record<
     string,
@@ -29,7 +33,7 @@ export default function RoomSettingsModal() {
   const [generalError, setGeneralError] = useState<string | null>(null);
 
   const customTitle = room?.isTitleAutomatic ? "" : room?.title ?? "";
-  const roomCategory = room?.category ?? "Movies";
+  const roomCategory = room?.category ?? "";
   const roomIsPublic = room?.isPublic ?? true;
 
   useEffect(() => {
@@ -110,6 +114,7 @@ export default function RoomSettingsModal() {
         </button>
       ) : (
         <button
+          disabled={!category}
           onClick={handleSave}
           className="bg-neutral-600 text-white py-2 px-3 rounded-2xl flex items-center gap-1 hover:bg-neutral-500 transition-colors cursor-pointer"
         >
@@ -144,18 +149,7 @@ export default function RoomSettingsModal() {
         <p className="text-gray-400 text-sm">Leave blank to follow the current video title.</p>
         <FieldError errors={fieldErrors} name="title" />
 
-        <label className="text-gray-300 text-sm">Category:</label>
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="bg-neutral-800 text-gray-200 hover:text-white rounded-lg px-2 py-1 transition-colors outline-none focus:ring-1 focus:ring-accent/50 focus:border-accent"
-        >
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+        <CategorySelect value={category} onChange={setCategory} />
         <FieldError errors={fieldErrors} name="category" />
         <VideoSelection enabled={communityVoting} onChange={setCommunityVoting} disabled={isLoading} />
 

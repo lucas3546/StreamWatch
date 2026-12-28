@@ -1,3 +1,4 @@
+import { useCategoryStore } from "../../stores/categoryStore";
 import { AiFillYoutube } from "react-icons/ai";
 import Icon from "../icon/Icon";
 import { BiSolidUser } from "react-icons/bi";
@@ -5,17 +6,17 @@ import { Link } from "react-router";
 import ReportModal from "../modals/ReportModal";
 import { IoFlagOutline } from "react-icons/io5";
 
-const categoryColors: Record<string, string> = {
-  movies: "bg-violet-400/15 text-violet-200",
-  series: "bg-orange-400/15 text-orange-200",
-  music: "bg-rose-400/15 text-rose-200",
-  anime: "bg-pink-400/15 text-pink-200",
-  videos: "bg-blue-400/15 text-blue-200",
-  sports: "bg-emerald-400/15 text-emerald-200",
-  nsfw: "bg-fuchsia-400/15 text-fuchsia-200",
-  podcasts: "bg-amber-400/15 text-amber-200",
-  nothing: "bg-neutral-400/15 text-neutral-200",
-};
+const categoryColors = [
+  "bg-violet-400/15 text-violet-200",
+  "bg-orange-400/15 text-orange-200",
+  "bg-rose-400/15 text-rose-200",
+  "bg-pink-400/15 text-pink-200",
+  "bg-blue-400/15 text-blue-200",
+  "bg-emerald-400/15 text-emerald-200",
+  "bg-fuchsia-400/15 text-fuchsia-200",
+  "bg-amber-400/15 text-amber-200",
+  "bg-neutral-400/15 text-neutral-200",
+];
 
 interface RoomCardProps {
   roomId: string;
@@ -35,7 +36,10 @@ export default function RoomCard({
   provider,
   isPublic,
 }: RoomCardProps) {
-  const categoryColor = categoryColors[category.toLowerCase()] ?? "bg-slate-400/15 text-slate-200";
+  const categories = useCategoryStore(state => state.categories);
+  const index = categories.findIndex(item => item.id === category);
+  const categoryName = categories[index]?.name ?? "—";
+  const categoryColor = categoryColors[index % categoryColors.length] ?? "bg-slate-400/15 text-slate-200";
   const isYouTube = provider?.toLowerCase() === "youtube";
   const providerName = isYouTube ? "YouTube" : "StreamWatch";
   const providerColor = isYouTube
@@ -51,7 +55,7 @@ export default function RoomCard({
       <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
         <div className="inline-flex min-w-0 items-center divide-x divide-defaultbordercolor overflow-hidden rounded-md border border-defaultbordercolor bg-neutral-900/95 text-xs font-medium text-neutral-200">
           <span className={`truncate px-2 leading-6 ${categoryColor}`}>
-            {category}
+            {categoryName}
           </span>
           <span
             role="img"

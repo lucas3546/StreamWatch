@@ -5,14 +5,7 @@ const YOUTUBE_REGEX =
 export const createRoomSchema = z
   .object({
     title: z.string().min(4, "Min 4 characters for title").max(40, "Max 40 characters for title").nullish(),
-    category: z.enum([
-      "Movies",
-      "Series",
-      "Music",
-      "Anime",
-      "Videos",
-      "Sports",
-    ]),
+    category: z.string().min(1, "Select a category").max(32),
 
     provider: z.enum(["youtube", "local"]),
 

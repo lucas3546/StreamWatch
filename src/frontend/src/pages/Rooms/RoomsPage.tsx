@@ -10,6 +10,8 @@ import { Link, useParams } from "react-router";
 import { useSignalR } from "../../hooks/useSignalR";
 import { TbReload } from "react-icons/tb";
 import Icon from "../../components/icon/Icon";
+import { useCategoryStore } from "../../stores/categoryStore";
+import { isCategoryVisible, useCategoryVisibilityStore } from "../../stores/categoryVisibilityStore";
 
 interface RoomPageProps {
   category?: string;
@@ -19,16 +21,23 @@ interface RoomPageProps {
 export default function RoomsPage({ category, order = "Recent" }: RoomPageProps) {
   const { categoryName } = useParams();
   const selectedCategory = categoryName || category || "All";
-  return <RoomList key={selectedCategory} category={selectedCategory} order={order} />;
+  return <RoomList key={selectedCategory} applyPreferences={!categoryName && selectedCategory === "All"} category={selectedCategory} order={order} />;
 }
 
-function RoomList({ category, order }: Required<RoomPageProps>) {
+function RoomList({ category, order, applyPreferences }: Required<RoomPageProps> & { applyPreferences: boolean }) {
   const [page, setPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(0);
   const [rooms, setRooms] = useState<GetPagedRoomsItem[]>([]);
   const [pendingRooms, setPendingRooms] = useState<GetPagedRoomsItem[]>([]);
   const [loading, setLoading] = useState(false);
   const { connection } = useSignalR();
+  const categories = useCategoryStore(state => state.categories);
+  const catalogStatus = useCategoryStore(state => state.status);
+  const preferences = useCategoryVisibilityStore(state => state.preferences);
+  const visibleIds = new Set(categories.filter(item => isCategoryVisible(item, preferences)).map(item => item.id));
+  const showsRoom = (room: GetPagedRoomsItem) => !applyPreferences || visibleIds.has(room.category);
+  const visibleRooms = rooms.filter(showsRoom);
+  const visiblePending = pendingRooms.filter(showsRoom);
 
   useEffect(() => {
     const fetchRooms = async () => {
@@ -109,23 +118,24 @@ function RoomList({ category, order }: Required<RoomPageProps>) {
   useEffect(() => {
     if (
       !loading &&
-      document.body.scrollHeight <= window.innerHeight &&
+      (!applyPreferences || visibleIds.size > 0) &&
+      (visibleRooms.length === 0 || document.body.scrollHeight <= window.innerHeight) &&
       page < totalPages
     ) {
       setPage((p) => p + 1);
     }
-  }, [rooms, loading, totalPages, page]);
+  }, [visibleRooms.length, visibleIds.size, applyPreferences, loading, totalPages, page]);
 
   const onClickSetPendingRooms = () => {
-    setRooms((prev) => [...pendingRooms, ...prev]);
-    setPendingRooms([]);
+    setRooms((prev) => [...visiblePending, ...prev]);
+    setPendingRooms(prev => prev.filter(room => !showsRoom(room)));
   };
 
   return (
     <div className="w-full p-3 sm:p-4">
       <RoomGrid>
-        {rooms?.length > 0 ? (
-          rooms?.map((room) => (
+        {visibleRooms.length > 0 ? (
+          visibleRooms.map((room) => (
             <RoomCard
               key={room.roomId}
               roomId={room.roomId}
@@ -137,7 +147,7 @@ function RoomList({ category, order }: Required<RoomPageProps>) {
               isPublic={room.isPublic}
             />
           )) || null
-        ) : !loading ? (
+        ) : !loading && (!applyPreferences || catalogStatus === "ready") ? (
           <div className="col-span-full flex flex-col items-center gap-3 rounded-2xl border border-defaultbordercolor bg-neutral-900/70 px-4 py-16 text-center">
             <div className="p-4 rounded-2xl bg-primary/20 text-accent">
               <svg
@@ -170,7 +180,12 @@ function RoomList({ category, order }: Required<RoomPageProps>) {
           </div>
         )}
       </RoomGrid>
-      {pendingRooms.length > 0 && (
+      {page < totalPages && !loading && (!applyPreferences || visibleIds.size > 0) && (
+        <button className="primary-action mt-4" onClick={() => setPage(current => current + 1)}>
+          Load more rooms
+        </button>
+      )}
+      {visiblePending.length > 0 && (
         <button
           className="
             fixed bottom-6 right-6
@@ -185,7 +200,7 @@ function RoomList({ category, order }: Required<RoomPageProps>) {
           onClick={onClickSetPendingRooms}
         >
           <Icon icon={TbReload}></Icon>
-          Load {pendingRooms.length} new rooms
+          Load {visiblePending.length} new rooms
         </button>
       )}
     </div>

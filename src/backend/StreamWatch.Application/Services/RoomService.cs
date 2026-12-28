@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Sqids;
 using StreamWatch.Application.Common.Helpers;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Interfaces.Events;
@@ -19,6 +18,7 @@ public class RoomService : IRoomService
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _user;
+    private readonly ICategoryService _categories;
     private readonly IRoomRepository _roomRepository;
     private readonly IMediaProcessingService _mediaProcessingService;
     private readonly IStorageService _storageService;
@@ -26,9 +26,10 @@ public class RoomService : IRoomService
     private readonly IEventBus _eventBus;
     private readonly IRealtimeMessengerService _realtimeMessengerService;
 
-    public RoomService(IApplicationDbContext context, ICurrentUserService currentUserService, IRoomRepository roomRepository, SqidsEncoder<int> squids, IMediaProcessingService processingService, IStorageService storageService, ILogger<RoomService> logger, IEventBus eventBus, IRealtimeMessengerService realtimeMessengerService)
+    public RoomService(IApplicationDbContext context, ICurrentUserService currentUserService, IRoomRepository roomRepository, ICategoryService categories, IMediaProcessingService processingService, IStorageService storageService, ILogger<RoomService> logger, IEventBus eventBus, IRealtimeMessengerService realtimeMessengerService)
     {
         _context = context;
+        _categories = categories;
         _user = currentUserService;
         _roomRepository = roomRepository;
         _mediaProcessingService = processingService;
@@ -40,8 +41,6 @@ public class RoomService : IRoomService
 
     public async Task<Result<CreateRoomResponse>> CreateRoomAsync(CreateRoomRequest request)
     {
-        if(request.Category == RoomCategory.All) return Result<CreateRoomResponse>.Failure(new ValidationError("InvalidCategory", "Invalid value for category"));
-        
         ArgumentException.ThrowIfNullOrEmpty(_user.Id);
 
         ArgumentException.ThrowIfNullOrEmpty(_user.Name);
@@ -49,7 +48,6 @@ public class RoomService : IRoomService
         var room = new RoomCache()
         {
             CommunityVoting = request.CommunityVoting,
-            Category = request.Category,
             IsPaused = true,
             IsPublic = request.IsPublic,
             LeaderAccountId = _user.Id,
@@ -111,7 +109,15 @@ public class RoomService : IRoomService
         room.IsTitleAutomatic = request.Title is null;
         room.Title = request.Title ?? GetAutomaticTitle(playlistItem.VideoTitle);
 
-        var roomId = await _roomRepository.SaveAsync(room);
+        string roomId;
+        await using (await _roomRepository.LockCategoryAsync(request.Category))
+        {
+            var categoryId = await _categories.ResolveIdAsync(request.Category);
+            if (categoryId == null)
+                return Result<CreateRoomResponse>.Failure(new ValidationError("category", "Select an existing category."));
+            room.Category = categoryId;
+            roomId = await _roomRepository.SaveAsync(room);
+        }
 
         _logger.LogInformation("Room created successfully: RoomId={RoomId}, UserId={UserId}, Title={Title}", roomId, _user.Id, request.Title);
 
@@ -126,6 +132,7 @@ public class RoomService : IRoomService
     {
         ArgumentException.ThrowIfNullOrEmpty(_user.Id);
 
+        await using var assignment = await _roomRepository.LockCategoryAsync(request.Category);
         await using var lease = await _roomRepository.LockAsync(request.Id);
         var room = await _roomRepository.GetByIdAsync(request.Id);
 
@@ -136,7 +143,9 @@ public class RoomService : IRoomService
         room.IsTitleAutomatic = request.Title is null;
         var currentVideo = room.PlaylistVideoItems.FirstOrDefault(item => item.Id == room.PlaylistItemId);
         room.Title = request.Title ?? GetAutomaticTitle(currentVideo?.VideoTitle);
-        room.Category = request.Category;
+        var categoryId = await _categories.ResolveIdAsync(request.Category);
+        if (categoryId == null) return Result.Failure(new ValidationError("category", "Select an existing category."));
+        room.Category = categoryId;
         room.IsPublic = request.IsPublic;
         return await SaveSettingsAsync(room, request.CommunityVoting);
     }
@@ -171,7 +180,7 @@ public class RoomService : IRoomService
         await _roomRepository.UpdateAsync(room);
 
         await _realtimeMessengerService.SendToGroupAsync(room.Id.ToString(), "RoomUpdated",
-            new RoomUpdatedModel(room.Title, room.Category.ToString(), room.IsPublic, room.IsTitleAutomatic, room.CommunityVoting, room.VotingRound));
+            new RoomUpdatedModel(room.Title, room.Category, room.IsPublic, room.IsTitleAutomatic, room.CommunityVoting, room.VotingRound));
 
         _logger.LogInformation("Room updated successfully: RoomId={RoomId}, UserId={UserId}, Title={Title}", room.Id, _user.Id, room.Title);
 
@@ -296,11 +305,14 @@ public class RoomService : IRoomService
 
     public async Task<PaginatedList<GetPagedRoomItemResponse>> GetPagedRooms(GetPagedRoomsRequest request)
     {
-        var rooms = await _roomRepository.GetPagedAsync(request.PageNumber, request.PageSize, request.Category, request.IncludeNswf, request.OrderBy);
+        var category = await _categories.ResolveIdAsync(request.Category, allowAll: true);
+        if (category == null) return new PaginatedList<GetPagedRoomItemResponse>([], request.PageNumber, request.PageSize, 0);
+
+        var rooms = await _roomRepository.GetPagedAsync(request.PageNumber, request.PageSize, category, request.IncludeNswf, request.OrderBy);
 
         var totalItems = await _roomRepository.CountAsync();
 
-        var dtos = rooms.Select(x => new GetPagedRoomItemResponse(x.Id.ToString(), x.Title, x.Category.ToString(), x.ThumbnailUrl, x.UsersCount, x.VideoProvider.ToString(), x.CreatedAt, x.IsPublic));
+        var dtos = rooms.Select(x => new GetPagedRoomItemResponse(x.Id.ToString(), x.Title, x.Category, x.ThumbnailUrl, x.UsersCount, x.VideoProvider.ToString(), x.CreatedAt, x.IsPublic));
 
         var response = new PaginatedList<GetPagedRoomItemResponse>(dtos, request.PageNumber, request.PageSize, totalItems);
 
@@ -369,24 +381,6 @@ public class RoomService : IRoomService
         await _roomRepository.UpdateAsync(room);
 
         return Result<RoomCache>.Success(room);
-    }
-
-    public async Task<Result> RemoveRoom(string roomId)
-    {
-        await using var lease = await _roomRepository.LockAsync(roomId);
-        var room = await _roomRepository.GetByIdAsync(roomId);
-
-        if(room is null) return Result.Failure(new NotFoundError("Not found"));
-
-        await _roomRepository.DeleteAsync(room);
-
-        _logger.LogInformation(
-            "Room={RoomId} removed by User={UserId}",
-            roomId,
-            _user.Id
-        );
-
-        return Result.Success();
     }
 
     public async Task SendMessageToChatAsync(SendMessageRequest request, string? imageUrl)

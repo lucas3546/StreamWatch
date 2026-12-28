@@ -16,12 +16,12 @@ public class RoomTitleTests
     [InlineData("12345678901234567890123456789012345678901", "12345678901234567890123456789012345678901", false)]
     public void CreateAndUpdateValidateOnlyNonblankTrimmedTitles(string? title, string? expected, bool valid)
     {
-        var create = new CreateRoomRequest { Title = title };
+        var create = new CreateRoomRequest { Title = title, Category = "Movies" };
         var update = new UpdateRoomRequest
         {
             Id = "room",
             Title = title,
-            Category = RoomCategory.Movies,
+            Category = "Movies",
             IsPublic = true
         };
 
