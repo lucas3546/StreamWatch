@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using HeyRed.Mime;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -28,7 +27,7 @@ public class AccountStorageService : IAccountStorageService
     private readonly SqidsEncoder<int> _sqids;
     private readonly IOptions<S3StorageOptions> _options;
 
-    public AccountStorageService(IStorageService storageService,  IApplicationDbContext context, IBackgroundService backgroundService, ICurrentUserService currentUserService, IMediaProcessingService mediaProcessingService, SqidsEncoder<int> squids, ILogger<AccountStorageService> logger, IOptions<S3StorageOptions> options)
+    public AccountStorageService(IStorageService storageService, IApplicationDbContext context, IBackgroundService backgroundService, ICurrentUserService currentUserService, IMediaProcessingService mediaProcessingService, SqidsEncoder<int> squids, ILogger<AccountStorageService> logger, IOptions<S3StorageOptions> options)
     {
         _storageService = storageService;
         _context = context;
@@ -39,14 +38,17 @@ public class AccountStorageService : IAccountStorageService
         _logger = logger;
         _options = options;
     }
-    
+
     public async Task<Result<GetPresignedUrlResponse>> GetPresignedUrl(GetPresignedUrlRequest request)
     {
         ArgumentException.ThrowIfNullOrEmpty(_currentUserService.Id);
 
         var usedStorage = await UsedStorageAsync();
 
-        if (request.Size <= 0 || usedStorage + request.Size > _options.Value.LimitUsagePerUser) return Result<GetPresignedUrlResponse>.Failure(new ValidationError("LimitUserStorageExceeded","You don't have enough storage space."));
+        if (request.Size <= 0 || usedStorage + request.Size > _options.Value.LimitUsagePerUser)
+        {
+            return Result<GetPresignedUrlResponse>.Failure(new ValidationError("LimitUserStorageExceeded", "You don't have enough storage space."));
+        }
 
         var expiration = DateTime.UtcNow.AddMinutes(40);
 
@@ -81,13 +83,13 @@ public class AccountStorageService : IAccountStorageService
 
         return Result<GetPresignedUrlResponse>.Success(response);
     }
-    
+
 
 
     public async Task<Result<UploadImageResponse>> UploadImageAsync(UploadImageRequest request)
     {
         var tempVideoPath = Path.Combine("wwwroot", "temp", $"{request.fileName}");
-        
+
         try
         {
             using (var outputFileStream = new FileStream(tempVideoPath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -97,13 +99,13 @@ public class AccountStorageService : IAccountStorageService
 
             //Validate video
             var mimetype = MimeGuesser.GuessMimeType(tempVideoPath);
-            
+
             if (!SupportedImageFormats.Values.Contains(mimetype))
             {
                 return Result<UploadImageResponse>.Failure(new ValidationError("File format is not supported!"));
             }
         }
-        catch(Exception ex)
+        catch (Exception ex)
         {
             _logger.LogError(ex, "Some error has ocurred when processing image");
 
@@ -111,49 +113,52 @@ public class AccountStorageService : IAccountStorageService
         }
         finally
         {
-            if (File.Exists(tempVideoPath)) File.Delete(tempVideoPath);
+            if (File.Exists(tempVideoPath))
+            {
+                File.Delete(tempVideoPath);
+            }
         }
 
         request.Image.Position = 0;
         //Process and upload thumbnail
-        string thumbnailFileName =  "thumb_"+ Guid.NewGuid() + ".webp";
+        string thumbnailFileName = "thumb_" + Guid.NewGuid() + ".webp";
 
         Stream thumbnailStream;
-        
+
         if (request.contentType == "image/gif" || request.contentType == "image/webp")
         {
             thumbnailStream = await _mediaProcessingService.GenerateThumbnailFromImageAsync(request.Image, true);
         }
         else
         {
-            thumbnailStream = await  _mediaProcessingService.GenerateThumbnailFromImageAsync(request.Image);
+            thumbnailStream = await _mediaProcessingService.GenerateThumbnailFromImageAsync(request.Image);
         }
-        
+
         UploadedFile thumb = await _storageService.UploadAsync(thumbnailStream, thumbnailFileName, "image/webp");
 
         await thumbnailStream.DisposeAsync();
-        
+
         //Process and upload original file
         string? originalFileName = null;
 
-        UploadedFile?  originalFile = null;
-        
+        UploadedFile? originalFile = null;
+
         if (!request.UploadOnlyThumbnail)
         {
             originalFileName = Guid.NewGuid() + ".webp";
 
-            Stream profilePicStream = await _mediaProcessingService.GenerateThumbnailFromImageAsync(request.Image);;
-            
-            
+            Stream profilePicStream = await _mediaProcessingService.GenerateThumbnailFromImageAsync(request.Image); ;
+
+
             originalFile = await _storageService.UploadAsync(profilePicStream, originalFileName, "image/webp");
 
             await profilePicStream.DisposeAsync();
         }
-        
+
         //Save in database 
         var media = new Media
         {
-            FileName = originalFileName ??  thumbnailFileName,
+            FileName = originalFileName ?? thumbnailFileName,
             ThumbnailFileName = thumb.FileName,
             Size = Convert.ToDecimal(originalFile?.Size ?? thumb.Size),
             BucketName = thumb.BucketName,
@@ -161,18 +166,18 @@ public class AccountStorageService : IAccountStorageService
             ExpiresAt = request.ExpiresAt,
             Status = MediaStatus.Uploaded
         };
-        
+
         await _context.Media.AddAsync(media);
-        
+
         await _context.SaveChangesAsync(CancellationToken.None);
-        
+
         var response = new UploadImageResponse(originalFile?.PublicUrl ?? thumb.PublicUrl, thumb.PublicUrl, media.BucketName, media.Size, media.Id, media.ExpiresAt);
-        
+
         return Result<UploadImageResponse>.Success(response);
     }
 
 
-    
+
     public async Task<Result> SetMediaFileUploaded(SetMediaFileUploadedRequest request)
     {
         ArgumentException.ThrowIfNullOrEmpty(_currentUserService.Id);
@@ -180,19 +185,28 @@ public class AccountStorageService : IAccountStorageService
         var media = await _context.Media.FirstOrDefaultAsync(x => x.Id == request.MediaId
             && x.CreatedBy == _currentUserService.Id && x.Status == MediaStatus.Pending && x.ExpiresAt > DateTime.UtcNow);
 
-        if (media is null) return Result.Failure(new NotFoundError("Media not found"));
-        
+        if (media is null)
+        {
+            return Result.Failure(new NotFoundError("Media not found"));
+        }
+
         if (await UsedStorageAsync() + media.Size > _options.Value.LimitUsagePerUser)
+        {
             return Result.Failure(new ValidationError("You don't have enough storage space."));
+        }
 
         //Validate metadata
         var objectMetadata = await _storageService.GetFileMetadataAsync(media.FileName);
 
         if (media.Size != objectMetadata.Size)
+        {
             return Result.Failure(new ValidationError("File size does not match"));
+        }
 
         if (media.ContentType != objectMetadata.ContentType)
+        {
             return Result.Failure(new ValidationError("File content type does not match"));
+        }
 
         var tempVideoPath = Path.Combine("wwwroot", "temp", media.FileName);
 
@@ -201,11 +215,13 @@ public class AccountStorageService : IAccountStorageService
         try
         {
             // Download partial file
-            uploadedVideo = await _storageService.GetPartialVideoAsync(media.FileName, 0,  2_000_000); //2mb
-                
-                
+            uploadedVideo = await _storageService.GetPartialVideoAsync(media.FileName, 0, 2_000_000); //2mb
+
+
             if (uploadedVideo is null || uploadedVideo?.Stream is null)
+            {
                 return Result.Failure(new NotFoundError("The video has not been found"));
+            }
 
             // Save temp file
             await using (var fs = new FileStream(
@@ -233,7 +249,7 @@ public class AccountStorageService : IAccountStorageService
             var thumbName = $"{Guid.NewGuid()}.webp";
 
             var uploadedThumbnail = await _storageService.UploadAsync(thumbStream, thumbName, "image/webp");
-                
+
 
             // Update media
             media.Status = MediaStatus.Uploaded;
@@ -257,11 +273,13 @@ public class AccountStorageService : IAccountStorageService
         finally
         {
             if (File.Exists(tempVideoPath))
+            {
                 File.Delete(tempVideoPath);
+            }
         }
     }
 
-    
+
     public async Task<IEnumerable<MediaModel>> GetAllMediaFiles()
     {
         ArgumentException.ThrowIfNullOrEmpty(_currentUserService.Id);
@@ -270,17 +288,20 @@ public class AccountStorageService : IAccountStorageService
             .Select(o => new MediaModel(o.FileName, o.ThumbnailFileName)).ToListAsync();
 
         var videoFiles = files.Where(f => ContentTypeHelper.IsVideo(f.FileName)).ToList();
-        
+
         return videoFiles;
     }
 
-    public async  Task<Result> RemoveMedia(Guid mediaId)
+    public async Task<Result> RemoveMedia(Guid mediaId)
     {
-        ArgumentNullException.ThrowIfNullOrEmpty(_currentUserService.Id);
+        ArgumentException.ThrowIfNullOrEmpty(_currentUserService.Id);
 
         var media = await _context.Media.Include(x => x.Subtitle).FirstOrDefaultAsync(x => x.Id == mediaId);
 
-        if(media is null) return Result.Failure(new NotFoundError("NotFound", "Media not found"));
+        if (media is null)
+        {
+            return Result.Failure(new NotFoundError("NotFound", "Media not found"));
+        }
 
         if (
             _currentUserService.Id != media.CreatedBy &&
@@ -292,7 +313,7 @@ public class AccountStorageService : IAccountStorageService
                 new NotFoundError("NotFound", "Media not found")
             );
         }
-        
+
         var subtitleKey = media.Subtitle?.FileName;
         _context.Media.Remove(media);
         await _context.SaveChangesAsync(CancellationToken.None);
@@ -309,7 +330,7 @@ public class AccountStorageService : IAccountStorageService
 
     public async Task<GetStorageOverviewResponse> GetStorageOverview()
     {
-        ArgumentNullException.ThrowIfNullOrEmpty(_currentUserService.Id);
+        ArgumentException.ThrowIfNullOrEmpty(_currentUserService.Id);
 
         var medias = await _context.Media.AsNoTracking().Include(x => x.Subtitle).Where(x => x.CreatedBy == _currentUserService.Id && x.Status == MediaStatus.Uploaded).ToListAsync();
 
@@ -323,7 +344,7 @@ public class AccountStorageService : IAccountStorageService
 
         return response;
     }
-    
+
     public async Task<GetUserFullStorageOverviewResponse> GetUserFullStorageOverview(string accountId)
     {
         var medias = await _context.Media.AsNoTracking().Include(x => x.Subtitle).Where(x => x.CreatedBy == accountId && x.Status == MediaStatus.Uploaded).ToListAsync();
@@ -335,6 +356,35 @@ public class AccountStorageService : IAccountStorageService
         var response = new GetUserFullStorageOverviewResponse(storageUse, files);
 
         return response;
+    }
+
+    public async Task<GetLatestMediaResponse> GetLatestMedia(
+        int offset, int pageSize, CancellationToken cancellationToken)
+    {
+        var uploads = await _context.Media.AsNoTracking()
+            .Include(media => media.Subtitle)
+            .Where(media => media.Status == MediaStatus.Uploaded)
+            .Join(
+                _context.Users.AsNoTracking(),
+                media => media.CreatedBy,
+                uploader => uploader.Id,
+                (media, uploader) => new
+                {
+                    Media = media,
+                    UploaderId = uploader.Id,
+                    UploaderName = uploader.UserName
+                })
+            .OrderByDescending(upload => upload.Media.CreatedAt)
+            .ThenByDescending(upload => upload.Media.Id)
+            .Skip(offset)
+            .Take(pageSize + 1)
+            .ToListAsync(cancellationToken);
+
+        var items = uploads.Take(pageSize).Select(upload => new LatestMediaItem(
+            ToMediaModel(upload.Media), upload.Media.FileName, upload.Media.ContentType,
+            upload.Media.CreatedAt, upload.UploaderId, upload.UploaderName)).ToList();
+
+        return new GetLatestMediaResponse(items, uploads.Count > pageSize);
     }
 
     private Task<decimal> UsedStorageAsync() =>
@@ -351,7 +401,11 @@ public class AccountStorageService : IAccountStorageService
 
     private void QueueDeletion(string? key)
     {
-        if (string.IsNullOrEmpty(key)) return;
+        if (string.IsNullOrEmpty(key))
+        {
+            return;
+        }
+
         try
         {
             _backgroundService.Enqueue(() => _storageService.DeleteAsync(key));
@@ -368,10 +422,17 @@ public class AccountStorageService : IAccountStorageService
         ArgumentException.ThrowIfNullOrEmpty(_currentUserService.Id);
         var media = await _context.Media.Include(x => x.Subtitle)
             .FirstOrDefaultAsync(x => x.Id == mediaId && x.CreatedBy == _currentUserService.Id);
-        if (media == null) return Result<Media>.Failure(new NotFoundError("Media not found"));
+        if (media == null)
+        {
+            return Result<Media>.Failure(new NotFoundError("Media not found"));
+        }
+
         if (media.Status != MediaStatus.Uploaded || media.ExpiresAt <= DateTime.UtcNow ||
             !ContentTypeHelper.IsVideo(media.FileName))
+        {
             return Result<Media>.Failure(new ValidationError("Select an available uploaded video."));
+        }
+
         return Result<Media>.Success(media);
     }
 
@@ -381,27 +442,47 @@ public class AccountStorageService : IAccountStorageService
             Result<SubtitleModel>.Failure(new ValidationError("file", message));
 
         var parent = await GetSubtitleParent(request.MediaId);
-        if (parent.Data is not { } media) return Result<SubtitleModel>.Failure(parent.Error!);
+        if (parent.Data is not { } media)
+        {
+            return Result<SubtitleModel>.Failure(parent.Error!);
+        }
 
         var name = Path.GetFileName(request.FileName.Replace('\\', '/')).Trim();
         var extension = Path.GetExtension(name).ToLowerInvariant();
         if (name.Length > 255 || name.Any(char.IsControl) || extension is not (".ass" or ".ssa" or ".vtt" or ".srt"))
+        {
             return Invalid("Choose an SRT, VTT, ASS or SSA file.");
+        }
+
         var format = Enum.Parse<SubtitleFormat>(extension[1..], true);
         if (request.Size <= 0 || request.Size > _options.Value.MaxSubtitleBytes)
+        {
             return Invalid($"Choose a nonempty file up to {_options.Value.MaxSubtitleBytes} bytes.");
+        }
 
         var bytes = new byte[(int)request.Size];
         if (await request.Content.ReadAtLeastAsync(bytes, bytes.Length, false) != bytes.Length ||
-            request.Content.ReadByte() != -1) return Invalid("Subtitle size does not match.");
+            request.Content.ReadByte() != -1)
+        {
+            return Invalid("Subtitle size does not match.");
+        }
+
         var error = SubtitleValidationHelper.Validate(bytes, format, out var normalized);
-        if (error != null) return Invalid(error);
+        if (error != null)
+        {
+            return Invalid(error);
+        }
 
         if (normalized.Length > _options.Value.MaxSubtitleBytes)
+        {
             return Invalid("Subtitle exceeds the size limit after conversion to UTF-8.");
+        }
 
         var projected = await UsedStorageAsync() - (media.Subtitle?.Size ?? 0) + normalized.Length;
-        if (projected > _options.Value.LimitUsagePerUser) return Invalid("You don't have enough storage space.");
+        if (projected > _options.Value.LimitUsagePerUser)
+        {
+            return Invalid("You don't have enough storage space.");
+        }
 
         var oldKey = media.Subtitle?.FileName;
         var key = $"subtitles/{media.Id}/{Guid.NewGuid()}{extension}";
@@ -412,8 +493,11 @@ public class AccountStorageService : IAccountStorageService
             await _storageService.UploadAsync(stream, key, contentType);
             var subtitle = media.Subtitle ??= new MediaSubtitle
             {
-                Id = Guid.NewGuid(), MediaId = media.Id, FileName = key,
-                OriginalFileName = name, ContentType = contentType
+                Id = Guid.NewGuid(),
+                MediaId = media.Id,
+                FileName = key,
+                OriginalFileName = name,
+                ContentType = contentType
             };
             subtitle.FileName = key;
             subtitle.OriginalFileName = name;
@@ -422,7 +506,11 @@ public class AccountStorageService : IAccountStorageService
             subtitle.Size = normalized.Length;
             subtitle.Language = request.Language?.Trim();
             subtitle.Label = request.Label?.Trim();
-            if (oldKey == null) _context.MediaSubtitles.Add(subtitle);
+            if (oldKey == null)
+            {
+                _context.MediaSubtitles.Add(subtitle);
+            }
+
             await _context.SaveChangesAsync(CancellationToken.None);
         }
         catch (DbUpdateException ex)
@@ -445,9 +533,17 @@ public class AccountStorageService : IAccountStorageService
     public async Task<Result> RemoveSubtitleAsync(Guid mediaId)
     {
         var parent = await GetSubtitleParent(mediaId);
-        if (parent.Data == null) return Result.Failure(parent.Error!);
+        if (parent.Data == null)
+        {
+            return Result.Failure(parent.Error!);
+        }
+
         var subtitle = parent.Data.Subtitle;
-        if (subtitle == null) return Result.Success();
+        if (subtitle == null)
+        {
+            return Result.Success();
+        }
+
         _context.MediaSubtitles.Remove(subtitle);
         try
         {

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StreamWatch.Api.Infraestructure.Extensions;
@@ -66,6 +67,16 @@ public class AccountStorageController : ControllerBase
         var response = await _accountStorage.GetStorageOverview();
 
         return Ok(response);
+    }
+
+    [HttpGet("latest-media")]
+    [Authorize(Policy = "Moderation")]
+    public async Task<ActionResult<GetLatestMediaResponse>> GetLatestMedia(
+        CancellationToken cancellationToken,
+        [FromQuery, Range(0, int.MaxValue)] int offset = 0,
+        [FromQuery, Range(1, 100)] int pageSize = 24)
+    {
+        return Ok(await _accountStorage.GetLatestMedia(offset, pageSize, cancellationToken));
     }
 
     [HttpGet("full-overview/{accountId}")]

@@ -12,6 +12,7 @@ public interface IAccountStorageService
     Task<IEnumerable<MediaModel>> GetAllMediaFiles();
     Task<GetStorageOverviewResponse> GetStorageOverview();
     Task<Result> RemoveMedia(Guid mediaId);
+    Task<GetLatestMediaResponse> GetLatestMedia(int offset, int pageSize, CancellationToken cancellationToken);
     Task<GetUserFullStorageOverviewResponse> GetUserFullStorageOverview(string accountId);
     Task<Result<SubtitleModel>> UploadSubtitleAsync(UploadSubtitleFileRequest request);
     Task<Result> RemoveSubtitleAsync(Guid mediaId);

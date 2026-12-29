@@ -15,7 +15,7 @@ import { mapZodErrors } from "../../utils/zodExtensions";
 
 export default function CreateRoomPage() {
   const [title, setTitle] = useState("");
-  const [communityVoting, setCommunityVoting] = useState(false);
+  const [communityVoting, setCommunityVoting] = useState(true);
   const categories = useCategoryStore(state => state.categories);
   const [selectedCategory, setCategory] = useState("");
   const defaultCategory = categories[0]?.id ?? "";

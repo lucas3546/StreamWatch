@@ -6,6 +6,7 @@ import SettingsPage from "./pages/SettingsPage.tsx";
 import RegisterPage from "./pages/RegisterPage.tsx";
 import { UserProvider } from "./contexts/UserContext.tsx";
 import StoragePage from "./pages/StoragePage.tsx";
+import MediaModerationPage from "./pages/MediaModerationPage.tsx";
 import AccountPage from "./pages/Account/AccountPage.tsx";
 import CreateRoomPage from "./pages/Rooms/CreateRoomPage.tsx";
 import RoomsPage from "./pages/Rooms/RoomsPage.tsx";
@@ -73,6 +74,7 @@ const router = createBrowserRouter([
         element: <RoleProtectedRoutes allowedRoles={["Mod", "Admin"]}></RoleProtectedRoutes>,
         children: [
           { path: "/reports/", element: <ReportsPage /> },
+          { path: "/moderation/media", element: <MediaModerationPage /> },
           { path: "/report/:reportId", element: <ReportPage /> },
         ]
       }

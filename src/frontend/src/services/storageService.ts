@@ -88,3 +88,29 @@ export async function uploadSubtitle(mediaId: string, selection: SubtitleSelecti
 export async function removeSubtitle(mediaId: string): Promise<void> {
   await api.delete(`/accountstorage/remove-subtitle/${mediaId}`);
 }
+
+export interface LatestMediaItem {
+  media: Omit<Media, "mediaProvider" | "expiresAt"> & { expiresAt: string | null };
+  fileName: string;
+  contentType: string;
+  createdAt: string;
+  uploaderId: string;
+  uploaderName: string | null;
+}
+
+export interface LatestMediaResponse {
+  items: LatestMediaItem[];
+  hasMore: boolean;
+}
+
+export async function getLatestMedia(
+  offset: number,
+  pageSize: number,
+  signal: AbortSignal,
+): Promise<LatestMediaResponse> {
+  const response = await api.get<LatestMediaResponse>("/accountstorage/latest-media", {
+    params: { offset, pageSize },
+    signal,
+  });
+  return response.data;
+}

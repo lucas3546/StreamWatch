@@ -93,11 +93,14 @@ export default function Sidebar({
           </>
         )}
         {canModerate && (
-          <SidebarItemLink
-            icon={IoIosFlag}
-            label="Reports"
-            href="/reports"
-          ></SidebarItemLink>
+          <>
+            <SidebarItemLink icon={IoIosFlag} label="Reports" href="/reports" />
+            <SidebarItemLink
+              icon={BiSolidVideos}
+              label="Media review"
+              href="/moderation/media"
+            />
+          </>
         )}
         <div className="mt-auto w-full">
           

@@ -7,15 +7,16 @@ import {
   type MediaErrorDetail,
 } from "@vidstack/react";
 import "./player.css";
-import { VideoLayout } from "./video-layout";
+import { VideoLayout, type FullscreenChatProps } from "./video-layout";
 import type { RoomState } from "../types/RoomState";
-import { useEffect, useState, type PointerEvent, type RefCallback, type RefObject } from "react";
+import { useEffect, useState, type PointerEvent, type ReactNode, type RefCallback, type RefObject } from "react";
 import { useRoomStore } from "../../stores/roomStore";
 
 import type { SubtitleTrack } from "../types/SubtitleTrack";
+import { FullscreenModalContext } from "../modals/FullscreenModalContext";
 import { useAssRenderer } from "../../hooks/useAssRenderer";
 
-function SubtitleLayout({ subtitle }: { subtitle: SubtitleTrack }) {
+function SubtitleLayout({ subtitle, ...chat }: FullscreenChatProps & { subtitle: SubtitleTrack }) {
   const player = useMediaPlayer();
   const [content, setContent] = useState<string>();
   const [failed, setFailed] = useState(false);
@@ -59,14 +60,15 @@ function SubtitleLayout({ subtitle }: { subtitle: SubtitleTrack }) {
   }, [player, subtitle.url, subtitle.format, subtitle.label, subtitle.language]);
 
   return <>
-    <VideoLayout hasSubtitles={!!content && !failed} subtitleFormat={subtitle.format} />
+    <VideoLayout {...chat} hasSubtitles={!!content && !failed} subtitleFormat={subtitle.format} />
     {failed && <p role="status" className="pointer-events-none absolute top-2 left-2 rounded bg-black/75 p-1 text-sm text-white">
       Subtitles unavailable
     </p>}
   </>;
 }
 
-interface VideoPlayerProps {
+interface VideoPlayerProps extends FullscreenChatProps {
+  fullscreenSidebar: ReactNode;
   roomState: RoomState;
   player: RefObject<MediaPlayerInstance | null>;
   attachPlayer: RefCallback<MediaPlayerInstance>;
@@ -94,6 +96,8 @@ export default function VideoPlayer({
   onEnded,
   onCanPlay,
   onRetryPlayback,
+  fullscreenSidebar,
+  ...chat
 }: VideoPlayerProps) {
   const playerKey = useRoomStore((state) => state.playerKey);
 
@@ -126,23 +130,37 @@ export default function VideoPlayer({
       onPause={onPause}
       onError={onError}
       onEnded={onEnded}
-      onPointerMove={showControlsOnMouseMove}
-      onMouseLeave={hideControls}
-      className="h-full w-full object-contain"
+      className="h-full w-full bg-black object-contain"
       onCanPlay={onCanPlay}
     >
-      <MediaProvider inert className="room-media-provider" />
-      {roomState.videoProvider === "Local" && roomState.subtitle
-        ? <SubtitleLayout key={roomState.subtitle.url} subtitle={roomState.subtitle} />
-        : <VideoLayout />}
-      {onRetryPlayback && (
-        <button
-          type="button"
-          className="primary-action absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
-          onClick={onRetryPlayback}
+      <div
+        className="relative h-full min-w-0 flex-1 overflow-hidden bg-black"
+        onPointerMove={showControlsOnMouseMove}
+        onMouseLeave={hideControls}
+      >
+        <MediaProvider inert className="room-media-provider" />
+        {roomState.videoProvider === "Local" && roomState.subtitle
+          ? <SubtitleLayout key={roomState.subtitle.url} subtitle={roomState.subtitle} {...chat} />
+          : <VideoLayout {...chat} />}
+        {onRetryPlayback && (
+          <button
+            type="button"
+            className="primary-action absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2"
+            onClick={onRetryPlayback}
+          >
+            Retry playback
+          </button>
+        )}
+      </div>
+      {fullscreenSidebar && (
+        <aside
+          aria-label="Room sidebar"
+          className="m-3 flex shrink-0 cursor-auto self-stretch select-text [&>.room-sidebar]:rounded-2xl"
         >
-          Retry playback
-        </button>
+          <FullscreenModalContext.Provider value={true}>
+            {fullscreenSidebar}
+          </FullscreenModalContext.Provider>
+        </aside>
       )}
     </MediaPlayer>
   );

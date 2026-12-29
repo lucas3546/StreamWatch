@@ -4,6 +4,7 @@ import { getUsernameColor } from "../../../../utils/userColors";
 import { useNavigate } from "react-router";
 import { LiaReplySolid } from "react-icons/lia";
 import ReportModal from "../../../modals/ReportModal";
+import RoomChatReplyButton from "./RoomChatReplyButton";
 import { IoMdFlag } from "react-icons/io";
 interface RoomChatMessageProps {
   msg: RoomChatMessageType;
@@ -52,17 +53,17 @@ export default function RoomChatMessage({
               <ProfilePic
                 userName={msg.userName}
                 fileUrl={profilePicUrl}
-                size={25}
+                size={28}
               />
             </div>
           )}
 
-          <div className="flex min-w-0 max-w-[80%] flex-col text-sm text-neutral-100">
+          <div className="flex min-w-0 max-w-[80%] flex-col text-base text-neutral-100">
             <div className={`flex min-w-0 items-center gap-2 ${msg.fromMe ? "justify-end text-right" : ""}`}>
               <div className={`flex min-w-0 flex-col ${msg.fromMe ? "items-end" : ""}`}>
                 <div className="flex items-center gap-1">
                   <p
-                    className={`${getUsernameColor(msg.userName)} truncate max-w-[120px] text-xs font-semibold ${!msg.fromMe && "cursor-pointer hover:underline"}`}
+                    className={`${getUsernameColor(msg.userName)} truncate max-w-[120px] text-sm font-semibold ${!msg.fromMe && "cursor-pointer hover:underline"}`}
                     title={msg.userName}
                     onClick={() =>
                       !msg.fromMe && navigate(`/profile/${msg.userId}`)
@@ -98,7 +99,7 @@ export default function RoomChatMessage({
                 type="button"
                 disabled={!replyMessage}
                 onClick={onReplyClicked}
-                className="my-1 flex min-w-0 items-start gap-1.5 rounded-md border-l-2 border-neutral-500 bg-neutral-900/70 px-2 py-1.5 text-left text-xs enabled:cursor-pointer enabled:hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-accent"
+                className="my-1 flex min-w-0 items-start gap-1.5 rounded-md border-l-2 border-neutral-500 bg-neutral-900/70 px-2 py-1.5 text-left text-sm enabled:cursor-pointer enabled:hover:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <LiaReplySolid aria-hidden="true" className="mt-0.5 shrink-0 text-neutral-400" />
                 <span className="block min-w-0">
@@ -117,7 +118,7 @@ export default function RoomChatMessage({
             {msg.image && (
               <img
                 src={msg.image}
-                className="mt-1 block h-auto max-w-full self-start rounded-md object-contain"
+                className="mt-1 block h-auto max-w-full self-start rounded-md object-contain max-md:max-h-36 max-md:max-w-[min(100%,12rem)]"
               />
             )}
 
@@ -129,18 +130,14 @@ export default function RoomChatMessage({
               <ProfilePic
                 userName={msg.userName}
                 fileUrl={profilePicUrl}
-                size={25}
+                size={28}
               />
             </div>
           )}
           {!msg.fromMe && (
-            <div
-              title="Reply"
-              className="self-center hover:bg-neutral-600 rounded-full p-1 cursor-pointer"
+            <RoomChatReplyButton
               onClick={() => onSelectedMessage(msg.id, msg.userName, msg.text)}
-            >
-              <LiaReplySolid size={18}></LiaReplySolid>
-            </div>
+            />
           )}
           {!msg.fromMe && (
             <ReportModal openButtonClassname="self-center hover:bg-neutral-600 rounded-full p-1 cursor-pointer ml-1" openButtonContent={<span title="Report"><IoMdFlag color="red" size={18}></IoMdFlag></span>} reportType="User" reportTargetId={msg.userId}></ReportModal>

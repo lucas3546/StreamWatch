@@ -52,20 +52,20 @@ export default function RoomCard({
                  motion-safe:transition-transform motion-safe:duration-300
                  motion-safe:[@media(hover:hover)]:hover:scale-[1.02]"
     >
-      <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2">
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-1 md:gap-2">
         <div className="inline-flex min-w-0 items-center divide-x divide-defaultbordercolor overflow-hidden rounded-md border border-defaultbordercolor bg-neutral-900/95 text-xs font-medium text-neutral-200">
-          <span className={`truncate px-2 leading-6 ${categoryColor}`}>
+          <span className={`truncate px-1 leading-6 md:px-2 ${categoryColor}`}>
             {categoryName}
           </span>
           <span
             role="img"
             aria-label={providerName}
             title={providerName}
-            className={`grid h-6 shrink-0 place-items-center px-2 ${providerColor}`}
+            className={`grid h-6 shrink-0 place-items-center px-1 md:px-2 ${providerColor}`}
           >
             {isYouTube ? <Icon icon={AiFillYoutube} size={17} /> : "S"}
           </span>
-          <span className="flex h-6 shrink-0 items-center gap-1 px-2 tabular-nums">
+          <span className="flex h-6 shrink-0 items-center gap-1 px-1 tabular-nums md:px-2">
             <Icon icon={BiSolidUser} size={13} />
             {connectedUsers}
           </span>
@@ -76,7 +76,7 @@ export default function RoomCard({
             reportTargetId={roomId}
             reportType="Room"
             openButtonClassname="
-              grid size-8 cursor-pointer place-items-center rounded-lg bg-black/70 shadow-md backdrop-blur-sm
+              grid size-7 cursor-pointer md:size-8 place-items-center rounded-lg bg-black/70 shadow-md backdrop-blur-sm
               opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100
               transition duration-200 hover:scale-105 hover:bg-neutral-800
             "
@@ -102,10 +102,10 @@ export default function RoomCard({
             }}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2.5 pt-6">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-2 pt-4 md:px-3 md:pb-2.5 md:pt-6">
             <p
               title={title}
-              className="line-clamp-2 text-xl font-extrabold leading-6 text-white [overflow-wrap:anywhere]
+              className="line-clamp-2 text-sm font-extrabold leading-tight md:text-xl md:leading-6 text-white [overflow-wrap:anywhere]
                          [text-shadow:0_2px_20px_#000,0_1px_4px_#000,2px_0_2px_#000,-2px_0_2px_#000,0_2px_2px_#000,0_-2px_2px_#000]"
             >
               {!isPublic && (

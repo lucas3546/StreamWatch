@@ -14,8 +14,8 @@ export default function VideoSelection({ enabled, onChange, disabled }: Props) {
         value={enabled ? "community" : "leader"}
         onChange={(event) => onChange(event.target.value === "community")}
       >
-        <option value="leader">Leader only</option>
         <option value="community">Community voting</option>
+        <option value="leader">Leader only</option>
       </select>
     </label>
   );

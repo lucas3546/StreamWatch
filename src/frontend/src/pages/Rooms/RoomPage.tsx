@@ -1,5 +1,5 @@
 import { useParams } from "react-router";
-import RoomSidebar from "../../components/sidebar/Room/RoomSidebar";
+import RoomSidebar, { type RoomSidebarTab } from "../../components/sidebar/Room/RoomSidebar";
 import VideoPlayer from "../../components/player/VideoPlayer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { roomRealtimeService } from "../../services/roomRealtimeService";
@@ -7,6 +7,7 @@ import { useSignalR } from "../../hooks/useSignalR";
 import { useMediaState, type MediaPlayerInstance } from "@vidstack/react";
 import { useConfirmNavigation } from "../../hooks/useConfirmNavegation";
 import { useUser } from "../../contexts/UserContext";
+import { useDesktopLayout } from "../../hooks/useDesktopLayout";
 import { useVideoSync } from "../../hooks/useVideoSync";
 import { useRoomStore } from "../../stores/roomStore";
 import RoomBottomBar from "../../components/bottombar/RoomBottomBar";
@@ -29,6 +30,13 @@ export default function RoomPage() {
     setAttachedPlayer(instance);
   }, []);
   const muted = useMediaState("muted", { current: attachedPlayer });
+  const fullscreen = useMediaState("fullscreen", { current: attachedPlayer });
+  const isDesktop = useDesktopLayout();
+  const [activeTab, setActiveTab] = useState<RoomSidebarTab>("chat");
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(false);
+  const [fullscreenSidebarOpen, setFullscreenSidebarOpen] = useState(false);
+  const [floatingChatEnabled, setFloatingChatEnabled] = useState(true);
+  const desktopFullscreen = isDesktop && fullscreen && joined && !!attachedPlayer;
   const playback = useVideoSync(player);
 
   useConfirmNavigation(true, "Are you sure you want to leave the room?", () => {
@@ -89,6 +97,20 @@ export default function RoomPage() {
       playlistHandlers.unregisterAll();
     };
   }, [connection, roomId, userId]);
+  const sidebarOpen = desktopFullscreen ? fullscreenSidebarOpen : !isDesktop || desktopSidebarOpen;
+  const sidebar = roomId && sidebarOpen ? (
+    <RoomSidebar
+      videoMuted={joined && !!attachedPlayer && muted}
+      onUnmute={() => player.current?.remoteControl.unmute()}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onClose={() => {
+        if (desktopFullscreen) setFullscreenSidebarOpen(false);
+        else setDesktopSidebarOpen(false);
+      }}
+    />
+  ) : null;
+
   return (
     <div className="flex h-[calc(100dvh-56px)] w-full flex-col overflow-hidden md:flex-row">
       <div className="flex min-w-0 shrink-0 flex-col md:flex-1 md:bg-navigation">
@@ -101,6 +123,13 @@ export default function RoomPage() {
                 player={player}
                 attachPlayer={attachPlayer}
                 {...playback}
+                isDesktop={isDesktop}
+                chatEnabled={isDesktop ? fullscreenSidebarOpen : floatingChatEnabled}
+                onToggleChat={() => {
+                  if (isDesktop) setFullscreenSidebarOpen((open) => !open);
+                  else setFloatingChatEnabled((enabled) => !enabled);
+                }}
+                fullscreenSidebar={desktopFullscreen ? sidebar : null}
               />
             )}
           </div>
@@ -110,11 +139,15 @@ export default function RoomPage() {
         </div>
       </div>
 
-      {roomId && (
-        <RoomSidebar
-          videoMuted={joined && !!attachedPlayer && muted}
-          onUnmute={() => player.current?.remoteControl.unmute()}
-        />
+      {!desktopFullscreen && sidebar}
+      {roomId && isDesktop && !desktopFullscreen && !desktopSidebarOpen && (
+        <button
+          type="button"
+          onClick={() => setDesktopSidebarOpen(true)}
+          className="fixed top-15 right-4 z-50 cursor-pointer rounded-md bg-navigation px-2 py-1 shadow-lg hover:bg-navigation-hover"
+        >
+          Open Chat
+        </button>
       )}
     </div>
   );

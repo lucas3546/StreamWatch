@@ -125,10 +125,11 @@ export function PIP({ tooltipPlacement }: MediaButtonProps) {
 
 interface ChatButtonProps {
   enabled: boolean;
+  label: string;
   onToggle: () => void;
 }
 
-export function Chat({ enabled, onToggle }: ChatButtonProps) {
+export function Chat({ enabled, label, onToggle }: ChatButtonProps) {
   const ChatIcon = enabled ? LuMessageCircleMore : LuMessageCircleOff;
 
   return (
@@ -136,7 +137,7 @@ export function Chat({ enabled, onToggle }: ChatButtonProps) {
       <Tooltip.Trigger asChild>
         <button
           type="button"
-          aria-label="Floating chat in fullscreen"
+          aria-label={label}
           aria-pressed={enabled}
           onClick={onToggle}
           className={`${buttonClass} ${pressedButtonClass} aria-[pressed=false]:text-neutral-400`}
@@ -145,7 +146,7 @@ export function Chat({ enabled, onToggle }: ChatButtonProps) {
         </button>
       </Tooltip.Trigger>
       <Tooltip.Content className={tooltipClass} placement="top end">
-        {enabled ? "Hide" : "Show"} floating chat in fullscreen
+        {enabled ? "Hide" : "Show"} {label.toLowerCase()}
       </Tooltip.Content>
     </Tooltip.Root>
   );

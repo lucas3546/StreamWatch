@@ -1,6 +1,5 @@
 import captionStyles from "./captions.module.css";
 import styles from "./video-layout.module.css";
-import { useState } from "react";
 
 import { Captions, Controls, useMediaRemote, useMediaState } from "@vidstack/react";
 
@@ -13,18 +12,25 @@ import LiveBadge from "../badge/LiveBadge";
 import MutedVideoBadge from "../badge/MutedVideoBadge";
 import type { SubtitleTrack } from "../types/SubtitleTrack";
 
-export interface VideoLayoutProps {
+export interface FullscreenChatProps {
+  isDesktop: boolean;
+  chatEnabled: boolean;
+  onToggleChat: () => void;
+}
+
+interface VideoLayoutProps extends FullscreenChatProps {
   thumbnails?: string;
   hasSubtitles?: boolean;
   subtitleFormat?: SubtitleTrack["format"];
 }
 
-export function VideoLayout({ thumbnails, hasSubtitles, subtitleFormat }: VideoLayoutProps) {
+export function VideoLayout({
+  thumbnails, hasSubtitles, subtitleFormat, isDesktop, chatEnabled, onToggleChat,
+}: VideoLayoutProps) {
   const isLeader = useRoomStore((state) => state.isLeader);
   const remote = useMediaRemote();
   const fullscreen = useMediaState("fullscreen");
   const muted = useMediaState("muted");
-  const [chatEnabled, setChatEnabled] = useState(true);
 
   return (
     <>
@@ -39,7 +45,7 @@ export function VideoLayout({ thumbnails, hasSubtitles, subtitleFormat }: VideoL
         data-subtitle-format={subtitleFormat}
         className={`${captionStyles.captions}  pointer-events-none media-preview:opacity-0 media-controls:bottom-[85px] opacity-100 absolute inset-0 bottom-4 z-10 select-none break-words  transition-[opacity,bottom] duration-300`}
       />
-      {fullscreen && chatEnabled && <FloatingChat />}
+      {fullscreen && !isDesktop && chatEnabled && <FloatingChat />}
       <Controls.Root className={styles.controls}>
         {muted && (
           <div className={`${styles.mutedNotice} hidden md:flex`}>
@@ -56,7 +62,8 @@ export function VideoLayout({ thumbnails, hasSubtitles, subtitleFormat }: VideoL
             {hasSubtitles && <Buttons.Caption tooltipPlacement="top" />}
             <Buttons.Chat
               enabled={chatEnabled}
-              onToggle={() => setChatEnabled((enabled) => !enabled)}
+              label={isDesktop ? "Room sidebar in fullscreen" : "Floating chat in fullscreen"}
+              onToggle={onToggleChat}
             />
             <Buttons.Fullscreen tooltipPlacement="top end" />
           </div>
