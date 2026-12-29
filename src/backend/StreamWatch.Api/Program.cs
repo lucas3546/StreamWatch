@@ -53,8 +53,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseRateLimiter();
 app.UseAuthentication();
-app.UseAuthorization();
 app.UseMiddleware<BanCheckFactoryMiddleware>();
+app.UseAuthorization();
 app.UseStatusCodePages();
 
 

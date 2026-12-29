@@ -17,6 +17,7 @@ export default function BanUserModal({
   profilePicUrl,
 }: BanUserModalProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [permanent, setPermanent] = useState(false);
   const [banUntil, setBanUntil] = useState({
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
@@ -45,14 +46,14 @@ export default function BanUserModal({
 
     const request: BanAccountRequest = {
       targetUserId: accountId,
-      expiresAt: untilDate.toISOString(),
+      expiresAt: permanent ? null : untilDate.toISOString(),
       privateReason: privateReason,
       publicReason: publicReason,
     };
 
     try {
       await banAccount(request);
-      alert(`${userName} unbanned!`);
+      alert(`${userName} banned.`);
     } catch (error) {
       console.log(error);
     } finally {
@@ -138,66 +139,75 @@ export default function BanUserModal({
             Expiration date
           </label>
 
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="number"
-              min={2024}
-              max={2100}
-              value={banUntil.year}
-              onChange={(e) => handleChange("year", +e.target.value)}
-              className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-20 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
-              placeholder="Year"
-            />
-            <input
-              type="number"
-              min={1}
-              max={12}
-              value={banUntil.month}
-              onChange={(e) => handleChange("month", +e.target.value)}
-              className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
-              placeholder="Month"
-            />
-            <input
-              type="number"
-              min={1}
-              max={31}
-              value={banUntil.day}
-              onChange={(e) => handleChange("day", +e.target.value)}
-              className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
-              placeholder="Day"
-            />
-            <input
-              type="number"
-              min={0}
-              max={23}
-              value={banUntil.hour}
-              onChange={(e) => handleChange("hour", +e.target.value)}
-              className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
-              placeholder="Hour"
-            />
-            <input
-              type="number"
-              min={0}
-              max={59}
-              value={banUntil.minute}
-              onChange={(e) => handleChange("minute", +e.target.value)}
-              className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
-              placeholder="Min"
-            />
-          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={permanent} onChange={(event) => setPermanent(event.target.checked)} />
+            Permanent ban
+          </label>
 
-          <div className="text-xs text-neutral-400 mt-2">
-            <span className="font-semibold text-neutral-300">Until: </span>
-            {`${banUntil.year}-${banUntil.month
-              .toString()
-              .padStart(2, "0")}-${banUntil.day
-              .toString()
-              .padStart(2, "0")} ${banUntil.hour
-              .toString()
-              .padStart(2, "0")}:${banUntil.minute
-              .toString()
-              .padStart(2, "0")}`}
-          </div>
+          {!permanent && (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="number"
+                  min={2024}
+                  max={2100}
+                  value={banUntil.year}
+                  onChange={(e) => handleChange("year", +e.target.value)}
+                  className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-20 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
+                  placeholder="Year"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={banUntil.month}
+                  onChange={(e) => handleChange("month", +e.target.value)}
+                  className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
+                  placeholder="Month"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={banUntil.day}
+                  onChange={(e) => handleChange("day", +e.target.value)}
+                  className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
+                  placeholder="Day"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={banUntil.hour}
+                  onChange={(e) => handleChange("hour", +e.target.value)}
+                  className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
+                  placeholder="Hour"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={59}
+                  value={banUntil.minute}
+                  onChange={(e) => handleChange("minute", +e.target.value)}
+                  className="bg-neutral-800 border border-neutral-700 rounded-md p-2 w-16 text-center text-neutral-100 focus:ring-2 focus:ring-red-500"
+                  placeholder="Min"
+                />
+              </div>
+
+              <div className="text-xs text-neutral-400 mt-2">
+                <span className="font-semibold text-neutral-300">Until: </span>
+                {`${banUntil.year}-${banUntil.month
+                  .toString()
+                  .padStart(2, "0")}-${banUntil.day
+                  .toString()
+                  .padStart(2, "0")} ${banUntil.hour
+                  .toString()
+                  .padStart(2, "0")}:${banUntil.minute
+                  .toString()
+                  .padStart(2, "0")}`}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </BaseModal>

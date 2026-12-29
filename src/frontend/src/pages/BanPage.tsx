@@ -4,6 +4,8 @@ import {
   type GetActiveBanForCurrentUserResponse,
 } from "../services/banService";
 
+import type { ProblemDetails } from "../components/types/ProblemDetails";
+
 export default function BanPage() {
   const [ban, setBan] = useState<GetActiveBanForCurrentUserResponse | null>(
     null,
@@ -17,12 +19,9 @@ export default function BanPage() {
         setIsLoading(true);
         const data = await getCurrentBan();
         setBan(data);
-      } catch (err: any) {
-        if (err.response?.data?.detail) {
-          setError(err.response.data.detail);
-        } else {
-          setError("Unexpected error occurred.");
-        }
+      } catch (err) {
+        const problem = err as ProblemDetails | undefined;
+        setError(problem?.detail || "Could not load ban details.");
       } finally {
         setIsLoading(false);
       }
@@ -37,7 +36,7 @@ export default function BanPage() {
         <div className="flex flex-col items-center text-center gap-4">
           <div className="text-4xl mb-1">🚫</div>
           <h1 className="text-2xl font-semibold text-white">
-            You have been banned
+            {ban ? "You have been banned" : "Ban details"}
           </h1>
 
           {isLoading && (
@@ -64,12 +63,18 @@ export default function BanPage() {
               </p>
               <p>
                 <span className="text-gray-400 font-medium">Expires at:</span>{" "}
-                <span className="text-gray-200">{ban.expiresAt}</span>
+                <span className="text-gray-200">
+                  {ban.expiresAt ? new Date(ban.expiresAt).toLocaleString() : "Permanent"}
+                </span>
+              </p>
+              <p>
+                <span className="text-gray-400 font-medium">Issued on:</span>{" "}
+                <time dateTime={ban.createdAt}>{new Date(ban.createdAt).toLocaleString()}</time>
               </p>
             </div>
           )}
 
-          {!isLoading && (
+          {ban && !isLoading && (
             <p>
               You can appeal your ban by sending an email to
               support@streamwatch.com with the subject "Ban Appeal" and your ban

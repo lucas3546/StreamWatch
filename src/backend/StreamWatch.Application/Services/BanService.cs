@@ -34,8 +34,13 @@ public class BanService : IBanService
 
         if (user is null) return Result<string>.Failure(new NotFoundError("UserNotFound", "User not found"));
 
-        var activeBan = await _context.Bans.FirstOrDefaultAsync(x => x.IsExpired != true);
-        if(activeBan != null)
+        var now = DateTime.UtcNow;
+        if (request.ExpiresAt <= now)
+            return Result<string>.Failure(new ValidationError("expiresAt", "Choose a future expiration date."));
+
+        var activeBan = await _context.Bans.AnyAsync(
+            x => x.AccountId == user.Id && !x.IsExpired && x.ExpirationTime > now);
+        if (activeBan)
         {
             return Result<string>.Failure(new ValidationError("UserHasActiveBan", "This user already has an active ban"));
         }
@@ -46,7 +51,7 @@ public class BanService : IBanService
             AccountId = user.Id,
             PrivateReason = request.PrivateReason,
             PublicReason = request.PublicReason,
-            ExpirationTime = request.ExpiresAt,
+            ExpirationTime = request.ExpiresAt ?? DateTime.MaxValue,
             IpAddress = user.IpAddress,
             IsExpired = false
         };
@@ -66,7 +71,9 @@ public class BanService : IBanService
 
     public async Task<Result> UnbanAsync(string accountId)
     {
-        var ban = await _context.Bans.Where(x => x.IsExpired != true).FirstOrDefaultAsync(x => x.AccountId == accountId);
+        var now = DateTime.UtcNow;
+        var ban = await _context.Bans.FirstOrDefaultAsync(
+            x => x.AccountId == accountId && !x.IsExpired && x.ExpirationTime > now);
 
         if (ban is null) return Result.Failure(new NotFoundError("NotFound", "Active ban not found for this account"));
 
@@ -80,7 +87,10 @@ public class BanService : IBanService
 
         await _banCacheService.UnbanAccountIdAsync(accountId);
 
-        await _banCacheService.UnbanIpAsync(ban.IpAddress);
+        var ipStillBanned = await _context.Bans.AnyAsync(
+            x => x.IpAddress == ban.IpAddress && !x.IsExpired && x.ExpirationTime > now);
+        if (!ipStillBanned)
+            await _banCacheService.UnbanIpAsync(ban.IpAddress);
 
         _logger.LogInformation("AccountId={AccountId} and Ip Address={IP} removed from cache", accountId, ban.IpAddress);
 
@@ -88,21 +98,29 @@ public class BanService : IBanService
         return Result.Success();
     }
 
-    public async Task<Result<GetActiveBanForCurrentUserResponse>> GetActiveBanForCurrentUser()
+    public Task<Result<GetActiveBanForCurrentUserResponse>> GetActiveBanForCurrentUser() =>
+        FindActiveBan(_user.Id, _user.IpAddress);
+
+    private async Task<Result<GetActiveBanForCurrentUserResponse>> FindActiveBan(string? accountId, string? ipAddress)
     {
-        ArgumentException.ThrowIfNullOrEmpty(_user.IpAddress);
+        var now = DateTime.UtcNow;
+        var ban = await _context.Bans.AsNoTracking()
+            .Where(ban => !ban.IsExpired && ban.ExpirationTime > now &&
+                ((!string.IsNullOrEmpty(accountId) && ban.AccountId == accountId) ||
+                 (!string.IsNullOrEmpty(ipAddress) && ban.IpAddress == ipAddress)))
+            .OrderByDescending(ban => ban.AccountId == accountId)
+            .ThenByDescending(ban => ban.CreatedAt)
+            .ThenByDescending(ban => ban.Id)
+            .FirstOrDefaultAsync();
 
-        ArgumentException.ThrowIfNullOrEmpty(_user.Id);
+        if (ban is null)
+            return Result<GetActiveBanForCurrentUserResponse>.Failure(new NotFoundError("NotFound", "No active ban found."));
 
-        var ban = await _context.Bans.FirstOrDefaultAsync(x => x.AccountId == _user.Id && x.IsExpired == false || x.IpAddress == _user.IpAddress && x.IsExpired == false);
-
-        if (ban is null) return Result<GetActiveBanForCurrentUserResponse>.Failure(new NotFoundError("NotFound", "Ban not found"));
-
-        var response = new GetActiveBanForCurrentUserResponse(_sqids.Encode(ban.Id), ban.PublicReason, ban.ExpirationTime);
-
-        return Result<GetActiveBanForCurrentUserResponse>.Success(response);
+        return Result<GetActiveBanForCurrentUserResponse>.Success(new(
+            _sqids.Encode(ban.Id), ban.PublicReason,
+            ban.ExpirationTime == DateTime.MaxValue ? null : ban.ExpirationTime, ban.CreatedAt));
     }
-    
+
     public async Task<IEnumerable<GetBansHistoryFromUserItemResponse>> GetBansHistoryFromUser(string accountId)
 {
     var bans = await _context.Bans
@@ -113,8 +131,8 @@ public class BanService : IBanService
             x.AccountId,
             x.PrivateReason,
             x.PublicReason,
-            x.ExpirationTime,
-            x.IsExpired,
+            x.ExpirationTime == DateTime.MaxValue ? null : x.ExpirationTime,
+            x.IsExpired || x.ExpirationTime <= DateTime.UtcNow,
             x.CreatedAt.ToString()
         ))
         .ToListAsync();

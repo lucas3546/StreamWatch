@@ -124,7 +124,7 @@ export default function BanHistoryModal({
                     <span className="text-neutral-400">
                       Expires:{" "}
                       <span className="text-neutral-300">
-                        {new Date(ban.expiresAt).toLocaleString()}
+                        {ban.expiresAt ? new Date(ban.expiresAt).toLocaleString() : "Permanent"}
                       </span>
                     </span>
 

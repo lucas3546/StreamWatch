@@ -1,4 +1,5 @@
-using System;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using StreamWatch.Api.Controllers.v1;
 using Microsoft.AspNetCore.Mvc;
 using StreamWatch.Application.Common.Interfaces;
 
@@ -17,36 +18,28 @@ public class BanCheckFactoryMiddleware : IMiddleware
 
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
-        string? userId = _user.Id;
-        string? ipAddress = _user.IpAddress;
+        var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+        if (action?.ControllerTypeInfo.AsType() == typeof(BanController) &&
+            action.ActionName == nameof(BanController.GetBanDetails))
+        {
+            await next(context);
+            return;
+        }
 
-        ArgumentException.ThrowIfNullOrEmpty(ipAddress);
+        if (!await _banCacheService.IsAccountBannedAsync(_user.Id ?? "", _user.IpAddress ?? ""))
+        {
+            await next(context);
+            return;
+        }
 
-        
-        bool hasActiveBan = await _banCacheService.IsAccountBannedAsync(userId ?? "", ipAddress);
-
-            if (hasActiveBan)
-            {
-                if (context.Request.Path.HasValue && context.Request.Path.Value.Contains("get-current-ban", StringComparison.OrdinalIgnoreCase))
-                {
-                    await next(context);
-                    return;
-                }
-
-                context.Response.StatusCode = StatusCodes.Status423Locked;
-                var problem = new ValidationProblemDetails
-                {
-                    Status = StatusCodes.Status423Locked,
-                    Title = "User banned",
-                    Detail = "UserHasBeenBanned",
-                    Type = "UserBanned",
-                    Instance = context.Request.Path
-                };
-
-                await context.Response.WriteAsJsonAsync(problem);
-                return; 
-            }
-
-        await next(context);
+        context.Response.StatusCode = StatusCodes.Status423Locked;
+        await context.Response.WriteAsJsonAsync(new ValidationProblemDetails
+        {
+            Status = StatusCodes.Status423Locked,
+            Title = "User banned",
+            Detail = "UserHasBeenBanned",
+            Type = "UserBanned",
+            Instance = context.Request.Path
+        });
     }
 }

@@ -27,9 +27,6 @@ public class BanCacheService : IBanCacheService
 
     public async Task OverwriteBannedUsersAsync(IEnumerable<(string accountId, string ipAddress)> accountIds)
     {
-        await _db.KeyDeleteAsync("banned:users");
-        await _db.KeyDeleteAsync("banned:ips");
-
         var userValues = accountIds
             .Where(x => !string.IsNullOrWhiteSpace(x.accountId))
             .Select(x => (RedisValue)x.accountId)
@@ -40,13 +37,21 @@ public class BanCacheService : IBanCacheService
             .Select(x => (RedisValue)x.ipAddress)
             .ToArray();
 
-        if (userValues.Length == 0 && ipValues.Length == 0)
-            return;
+        var transaction = _db.CreateTransaction();
+        var updates = new List<Task>
+        {
+            transaction.KeyDeleteAsync("banned:users"),
+            transaction.KeyDeleteAsync("banned:ips")
+        };
 
-        if (userValues.Length > 0) await _db.SetAddAsync("banned:users", userValues);
-            
+        if (userValues.Length > 0)
+            updates.Add(transaction.SetAddAsync("banned:users", userValues));
 
-        if (ipValues.Length > 0)  await _db.SetAddAsync("banned:ips", ipValues);
+        if (ipValues.Length > 0)
+            updates.Add(transaction.SetAddAsync("banned:ips", ipValues));
+
+        await transaction.ExecuteAsync();
+        await Task.WhenAll(updates);
     }
 
     public async Task<bool> IsAccountBannedAsync(string accountId, string ipAddress)
