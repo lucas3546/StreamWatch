@@ -13,9 +13,20 @@ export interface ChangeVideoFromPlaylistItemType {
   videoRevision: number;
 }
 
+export interface BlockedRoomUser {
+  accountId: string;
+  userName: string;
+}
+
 export const roomRealtimeService = (connection: HubConnection) => ({
   connectToRoom: (roomId: string, previousConnectionId: string | null) =>
     connection.invoke<void>("ConnectToRoom", roomId, previousConnectionId),
+  kickUser: (roomId: string, accountId: string) =>
+    connection.invoke<void>("KickRoomUser", roomId, accountId),
+  getBlockedUsers: (roomId: string) =>
+    connection.invoke<BlockedRoomUser[]>("GetBlockedRoomUsers", roomId),
+  unblockUser: (roomId: string, accountId: string) =>
+    connection.invoke<void>("UnblockRoomUser", roomId, accountId),
   changeVideoFromPlaylist: (request: ChangeVideoFromPlaylistItemType) =>
     connection.invoke<boolean>("ChangeVideoRoomFromPlaylistItem", request),
   setVote: (roomId: string, votingRound: number, playlistItemId: string | null) =>

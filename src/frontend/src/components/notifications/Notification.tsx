@@ -5,6 +5,7 @@ import { IoIosRadio } from "react-icons/io";
 import { useNavigate } from "react-router";
 import { acceptFriendshipRequest, declineFriendshipRequest } from "../../services/friendshipService";
 import { generateProblemDetailsErrorToast } from "../../utils/toastGenerator";
+import { getNotificationRoute } from "../../utils/notificationRoute";
 import ProfilePic from "../avatar/ProfilePic";
 import type { NotificationModel } from "../types/NotificationModel";
 
@@ -29,11 +30,14 @@ export default function Notification({
   const navigate = useNavigate();
   const [pendingAction, setPendingAction] = useState<RequestAction>();
   const submitting = useRef(false);
-  const { id, fromUserId, fromUserName, pictureUrl, type, payload } = notification;
+  const { id, fromUserId, fromUserName, pictureUrl, type } = notification;
   const { title, Icon } = notificationContent[type];
 
   const openNotification = () => {
-    navigate(type === "RoomInvitation" ? `/room/${payload}` : `/profile/${fromUserId}`);
+    const route = getNotificationRoute(notification);
+    if (!route) return;
+
+    navigate(route);
     closeToast();
   };
 

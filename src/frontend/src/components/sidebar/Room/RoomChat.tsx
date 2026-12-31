@@ -98,14 +98,12 @@ export default function RoomChat({
           )}
         </div>
       </div>
-      <div className="md:min-h-4 md:shrink-0 mt-1 md:bg-navigation">
-        <p className="text-[10px] text-gray-400 text-center">
-          Type{" "}
-          <span className="font-mono">/wh &lt;username&gt; &lt;message&gt;</span>{" "}
-          to send a whisper.
+      <div className="md:min-h-4 md:shrink-0 p-1 mt-1 md:bg-navigation">
+        <p className="text-[12px] text-neutral-200 text-center">
+          Type <span className="bg-neutral-700 rounded-full">/wh &lt;username&gt; &lt;message&gt;</span>{" "} to send a whisper.
         </p>
         {isLeader && (
-          <p className="text-[10px] text-yellow-400/80 mt-1 text-center select-none">
+          <p className="hidden md:block md:text-[12px] md:text-yellow-400 md:mt-1 md:text-center">
             ★ You are the leader of this room ★
           </p>
         )}

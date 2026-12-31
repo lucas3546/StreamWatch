@@ -41,9 +41,9 @@ export default function RoomChatInputMessage({
   >([]);
 
   const onSendMessageClicked = async () => {
+    if (!room?.id || isLoading) return;
     setIsLoading(true);
     setErrors(undefined);
-    if (!room?.id) return;
     const result = sendRoomMessageSchema.safeParse({
       roomId: room?.id,
       message: inputMessage,
@@ -86,22 +86,19 @@ export default function RoomChatInputMessage({
         };
         addChatMessage(message);
       }
-    } catch (e) {
-      const problemDetails = e as ProblemDetails;
-      if(problemDetails){
-        setErrors(problemDetails.detail);
-      }
-      else{
-        setErrors(
-        "An error occurred while sending the message, please try again!",
-      );
-      }
-      
-    } finally {
-      setIsLoading(false);
+
       setInputMessage("");
       setSelectedMessage(undefined);
       setFile(null);
+    } catch (e) {
+      const problem = e as ProblemDetails | undefined;
+      if (problem?.status === 429) {
+        setErrors(`Message sending limit reached. ${problem.detail ?? "Try again shortly."}`);
+      } else {
+        setErrors(problem?.detail ?? "An error occurred while sending the message. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 

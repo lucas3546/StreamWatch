@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Reflection;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -7,6 +9,7 @@ using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -20,6 +23,21 @@ namespace StreamWatch.Api;
 
 public static class ConfigureServices
 {
+    internal const string RoomCreationLimit = "RoomCreation";
+    internal const string MessageSendingLimit = "MessageSending";
+    internal const string AuthenticatedAccount = "AuthenticatedAccount";
+
+    private static string? GetAuthenticatedUserId(HttpContext context)
+    {
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            return null;
+        }
+
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return string.IsNullOrWhiteSpace(userId) ? null : userId;
+    }
+
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<S3StorageOptions>(configuration.GetSection("Storage"));
@@ -29,6 +47,7 @@ public static class ConfigureServices
         services.AddHealthChecks();
 
         services.AddSignalR();
+        services.AddSingleton<StreamWatch.Api.Hubs.RoomConnections>();
          
          services.AddHttpLogging(o =>
         {
@@ -95,6 +114,10 @@ public static class ConfigureServices
 
         services.AddAuthorization(options =>
         {
+            options.AddPolicy(AuthenticatedAccount, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context =>
+                    !string.IsNullOrWhiteSpace(context.User.FindFirstValue(ClaimTypes.NameIdentifier))));
             options.AddPolicy("Moderation", policy =>
                 policy.RequireRole("Admin", "Mod")
             );
@@ -139,29 +162,52 @@ public static class ConfigureServices
         services.AddRateLimiter(options =>
         {
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetSlidingWindowLimiter(
+            {
+                var policy = context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+                if ((policy is RoomCreationLimit or MessageSendingLimit) && GetAuthenticatedUserId(context) is not null)
+                {
+                    // These endpoints use independent account quotas, including for users behind a shared IP.
+                    return RateLimitPartition.GetNoLimiter("AccountLimitedEndpoint");
+                }
+
+                return RateLimitPartition.GetSlidingWindowLimiter(
                     partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     factory: _ => new SlidingWindowRateLimiterOptions
                     {
-                        PermitLimit = 200,                
-                        Window = TimeSpan.FromMinutes(1),  
-                        SegmentsPerWindow = 2,             
-                        QueueLimit = 0,                    
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-                    })
-            );
+                        PermitLimit = 200,
+                        Window = TimeSpan.FromMinutes(1),
+                        SegmentsPerWindow = 2,
+                        QueueLimit = 0
+                    });
+            });
 
-            options.AddPolicy("OnceEvery5Minutes", context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "default",
-                    factory: _ => new FixedWindowRateLimiterOptions
+            options.AddPolicy(RoomCreationLimit, context =>
+            {
+                var userId = GetAuthenticatedUserId(context);
+                return userId is null
+                    ? RateLimitPartition.GetNoLimiter("")
+                    : RateLimitPartition.GetFixedWindowLimiter(userId, _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 3,             
-                        Window = TimeSpan.FromMinutes(5), 
-                        QueueLimit = 0,
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-                    }));
-            
+                        PermitLimit = 3,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueLimit = 0
+                    });
+            });
+
+            options.AddPolicy(MessageSendingLimit, context =>
+            {
+                var userId = GetAuthenticatedUserId(context);
+                return userId is null
+                    ? RateLimitPartition.GetNoLimiter("")
+                    : RateLimitPartition.GetTokenBucketLimiter(userId, _ => new TokenBucketRateLimiterOptions
+                    {
+                        TokenLimit = 5,
+                        TokensPerPeriod = 1,
+                        ReplenishmentPeriod = TimeSpan.FromSeconds(2),
+                        QueueLimit = 0
+                    });
+            });
+
             options.AddPolicy("OnceEvery30Seconds", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "default",
@@ -184,45 +230,28 @@ public static class ConfigureServices
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst
                     }));
 
-            options.AddPolicy("OnceEvery5Seconds", context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "default",
-                    factory: _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 1,             
-                        Window = TimeSpan.FromSeconds(5), 
-                        QueueLimit = 0,
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst
-                    }));        
-                    
-             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
             {
-                context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-
-                if (context.Lease.TryGetMetadata(
-                    MetadataName.RetryAfter,
-                    out var retryAfter))
-                {
-                    // retryAfter es TimeSpan
-                    context.HttpContext.Response.Headers.RetryAfter =
-                        ((int)retryAfter.TotalSeconds).ToString();
-                }
-
                 var problem = new ProblemDetails
                 {
                     Type = "https://tools.ietf.org/html/rfc6585#section-4",
                     Title = "Too Many Requests",
                     Status = StatusCodes.Status429TooManyRequests,
-                    Detail = retryAfter != null
-                        ? $"Retry after {Math.Ceiling(retryAfter.TotalSeconds)} seconds."
-                        : "You have exceeded the allowed request limit."
+                    Detail = "You have exceeded the allowed request limit."
                 };
 
-                context.HttpContext.Response.ContentType = "application/problem+json";
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    var retryAfterSeconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+                    problem.Extensions["retryAfterSeconds"] = retryAfterSeconds;
+                    var unit = retryAfterSeconds == 1 ? "second" : "seconds";
+                    problem.Detail = $"Try again in {retryAfterSeconds} {unit}.";
+                }
 
-                await context.HttpContext.Response.WriteAsJsonAsync(problem, cancellationToken);
+                await context.HttpContext.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);
             };
 
         });

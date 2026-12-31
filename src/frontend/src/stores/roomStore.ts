@@ -54,7 +54,9 @@ export const useRoomStore = create<RoomStore>((set) => ({
 
   addUserRoom: (user) =>
     set((state) => ({
-      roomUsers: [...state.roomUsers.filter((entry) => entry.userId !== user.userId), user],
+      roomUsers: state.roomUsers.some((entry) => entry.userId === user.userId)
+        ? state.roomUsers.map((entry) => entry.userId === user.userId ? user : entry)
+        : [...state.roomUsers, user],
     })),
 
   removeUserRoom: (userId: string) =>

@@ -175,7 +175,7 @@ public class PlaylistVotingTests
                 var service = new RoomService(null!, user, repository, null!, null!, null!,
                     NullLogger<RoomService>.Instance, null!, user);
                 var membership = new UserSessionService(new UserSessionRepository(provider, user), null!, user);
-                var hub = new StreamWatchHub(membership, service, user, repository) { Context = new Caller(session) };
+                var hub = new StreamWatchHub(membership, service, user, repository, new RoomConnections()) { Context = new Caller(session) };
                 await Assert.ThrowsAsync<HubException>(() => hub.SetPlaylistVote(new(id, 0, "d")));
                 await sessions.Create(session, token);
                 created.Add(session);
@@ -214,6 +214,120 @@ public class PlaylistVotingTests
         }
     }
 
+    [Fact]
+    public void RoomConnectionAbortTargetsOnlyTheExpelledConnection()
+    {
+        var connections = new RoomConnections();
+        var expelled = new Caller(new UserSessionCache { ConnectionId = "expelled", UserId = "target", RoomId = "room" });
+        var remaining = new Caller(new UserSessionCache { ConnectionId = "remaining", UserId = "leader", RoomId = "room" });
+        connections.Track(expelled);
+        connections.Track(remaining);
+
+        connections.Abort(expelled.ConnectionId);
+
+        Assert.True(expelled.WasAborted);
+        Assert.False(remaining.WasAborted);
+    }
+
+    [Fact]
+    public async Task RoomBlockPreventsReconnectAndOnlyLeaderCanRemoveIt()
+    {
+        var redisEndpoint = Environment.GetEnvironmentVariable("STREAMWATCH_TEST_REDIS");
+        Assert.SkipWhen(string.IsNullOrEmpty(redisEndpoint),
+            "Set STREAMWATCH_TEST_REDIS to a Redis Stack instance with room and session indexes.");
+
+        using var redis = await ConnectionMultiplexer.ConnectAsync(redisEndpoint);
+        var provider = new RedisConnectionProvider(redis);
+        var leader = new Services(room, room.LeaderAccountId);
+        var rooms = new RoomRepository(provider, leader, redis);
+        var sessions = new UserSessionRepository(provider, leader);
+        var token = TestContext.Current.CancellationToken;
+        room.Title = "Room blocks test";
+        room.VideoUrl = "b";
+        room.VideoProvider = "YouTube";
+        room.CreatedByAccountId = leader.Id;
+        var roomId = await rooms.SaveAsync(room, token);
+        var blockedAccountId = Guid.NewGuid().ToString();
+        var otherRoomId = Ulid.NewUlid().ToString();
+        var anotherBlockedId = Guid.NewGuid().ToString();
+        var leaderSession = CreateSession(leader.Id);
+        var memberSession = CreateSession(Guid.NewGuid().ToString());
+        var targetSession = CreateSession(blockedAccountId);
+        var connections = new RoomConnections();
+        var target = new Caller(targetSession);
+        connections.Track(target);
+        var deliveries = new RoomDeliveries();
+
+        try
+        {
+            await rooms.BlockUserAsync(otherRoomId, new BlockedRoomUser(blockedAccountId, "Blocked elsewhere"));
+            await sessions.Create(leaderSession, token);
+            await sessions.Create(memberSession, token);
+            await sessions.Create(targetSession, token);
+
+            var leaderHub = CreateHub(leaderSession);
+            await Assert.ThrowsAsync<HubException>(() => leaderHub.KickRoomUser(roomId, leader.Id));
+            await leaderHub.KickRoomUser(roomId, blockedAccountId);
+            Assert.True(target.WasAborted);
+            Assert.Equal((targetSession.ConnectionId, roomId), deliveries.RemovedFromGroup);
+            Assert.Contains("RoomBlocked", deliveries.Events);
+            Assert.Contains("UserLeftRoom", deliveries.Events);
+
+            var blocked = CreateHub(CreateSession(blockedAccountId));
+            var error = await Assert.ThrowsAsync<HubException>(() => blocked.ConnectToRoom(roomId, "old-connection"));
+            Assert.Equal("ROOM_BLOCKED", error.Message);
+            Assert.Null(await sessions.FindUserSessionInRoomAsync(roomId, blockedAccountId));
+
+            var member = CreateHub(memberSession);
+            await Assert.ThrowsAsync<HubException>(() => member.GetBlockedRoomUsers(roomId));
+            await Assert.ThrowsAsync<HubException>(() => member.UnblockRoomUser(roomId, blockedAccountId));
+            await Assert.ThrowsAsync<HubException>(() => member.KickRoomUser(roomId, leader.Id));
+
+            Assert.Equal(targetSession.UserName, Assert.Single(await leaderHub.GetBlockedRoomUsers(roomId)).UserName);
+
+            await rooms.BlockUserAsync(roomId, new BlockedRoomUser(anotherBlockedId, "Another user"));
+            using var newConnection = await ConnectionMultiplexer.ConnectAsync(redisEndpoint);
+            var reconnectedRooms = new RoomRepository(new RedisConnectionProvider(newConnection), leader, newConnection);
+            Assert.True(await reconnectedRooms.IsUserBlockedAsync(roomId, blockedAccountId));
+
+            await leaderHub.UnblockRoomUser(roomId, blockedAccountId);
+            Assert.Equal(anotherBlockedId, Assert.Single(await leaderHub.GetBlockedRoomUsers(roomId)).AccountId);
+            Assert.False(await reconnectedRooms.IsUserBlockedAsync(roomId, blockedAccountId));
+            Assert.True(await reconnectedRooms.IsUserBlockedAsync(otherRoomId, blockedAccountId));
+        }
+        finally
+        {
+            await sessions.Remove(leaderSession, CancellationToken.None);
+            await sessions.Remove(memberSession, CancellationToken.None);
+            await sessions.Remove(targetSession, CancellationToken.None);
+            await rooms.DeleteAsync(room, CancellationToken.None);
+            await rooms.UnblockUserAsync(roomId, blockedAccountId);
+            await rooms.UnblockUserAsync(roomId, anotherBlockedId);
+            await rooms.UnblockUserAsync(otherRoomId, blockedAccountId);
+        }
+
+        UserSessionCache CreateSession(string accountId) => new()
+        {
+            RoomId = roomId, UserId = accountId, UserName = accountId,
+            ConnectionId = Guid.NewGuid().ToString(), EnteredAt = DateTime.UtcNow
+        };
+
+        StreamWatchHub CreateHub(UserSessionCache session)
+        {
+            var user = new Services(room, session.UserId);
+            var repository = new RoomRepository(provider, user, redis);
+            var service = new RoomService(null!, user, repository, null!, null!, null!,
+                NullLogger<RoomService>.Instance, null!, user);
+            var membership = new UserSessionService(new UserSessionRepository(provider, user), null!, user);
+            return new StreamWatchHub(membership, service, user, repository, connections)
+            {
+                Context = new Caller(session),
+                Clients = deliveries,
+                Groups = deliveries
+            };
+        }
+    }
+
     private sealed class Caller(UserSessionCache session) : HubCallerContext
     {
         public override string ConnectionId => session.ConnectionId;
@@ -222,7 +336,43 @@ public class PlaylistVotingTests
         public override IDictionary<object, object?> Items { get; } = new Dictionary<object, object?>();
         public override IFeatureCollection Features { get; } = new FeatureCollection();
         public override CancellationToken ConnectionAborted => CancellationToken.None;
-        public override void Abort() => throw new NotSupportedException();
+        public bool WasAborted { get; private set; }
+        public override void Abort() => WasAborted = true;
+    }
+
+    private sealed class RoomDeliveries : IHubCallerClients, IGroupManager, ISingleClientProxy
+    {
+        public (string ConnectionId, string Group)? RemovedFromGroup { get; private set; }
+        public List<string> Events { get; } = [];
+
+        public Task RemoveFromGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken)
+        {
+            RemovedFromGroup = (connectionId, groupName);
+            return Task.CompletedTask;
+        }
+
+        public Task SendCoreAsync(string method, object?[] args, CancellationToken cancellationToken)
+        {
+            Events.Add(method);
+            return Task.CompletedTask;
+        }
+
+        public ISingleClientProxy Client(string connectionId) => this;
+        IClientProxy IHubClients<IClientProxy>.Client(string connectionId) => this;
+        public ISingleClientProxy Caller => this;
+        IClientProxy IHubCallerClients<IClientProxy>.Caller => this;
+        public IClientProxy Group(string groupName) => this;
+        public IClientProxy All => throw new NotSupportedException();
+        public IClientProxy Others => throw new NotSupportedException();
+        public IClientProxy AllExcept(IReadOnlyList<string> excludedConnectionIds) => throw new NotSupportedException();
+        public IClientProxy Clients(IReadOnlyList<string> connectionIds) => throw new NotSupportedException();
+        public IClientProxy Groups(IReadOnlyList<string> groupNames) => throw new NotSupportedException();
+        public IClientProxy GroupExcept(string groupName, IReadOnlyList<string> excludedConnectionIds) => throw new NotSupportedException();
+        public IClientProxy OthersInGroup(string groupName) => throw new NotSupportedException();
+        public IClientProxy User(string userId) => throw new NotSupportedException();
+        public IClientProxy Users(IReadOnlyList<string> userIds) => throw new NotSupportedException();
+        public Task<T> InvokeCoreAsync<T>(string method, object?[] args, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task AddToGroupAsync(string connectionId, string groupName, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class Services(RoomCache room, string userId) :
@@ -242,6 +392,10 @@ public class PlaylistVotingTests
         public Task<IAsyncDisposable> LockAsync(string id, CancellationToken ct) => Task.FromResult<IAsyncDisposable>(this);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         public Task<RoomCache?> GetByIdAsync(string id, CancellationToken ct) => Task.FromResult<RoomCache?>(Created ?? room);
+        public Task<IReadOnlyList<BlockedRoomUser>> GetBlockedUsersAsync(string roomId) => throw new NotSupportedException();
+        public Task<bool> IsUserBlockedAsync(string roomId, string accountId) => Task.FromResult(false);
+        public Task BlockUserAsync(string roomId, BlockedRoomUser user) => throw new NotSupportedException();
+        public Task UnblockUserAsync(string roomId, string accountId) => throw new NotSupportedException();
         public Task UpdateAsync(RoomCache value, CancellationToken ct) => Task.CompletedTask;
         public Task SendToGroupAsync(string group, string method, object obj) => Task.CompletedTask;
         public RoomCache? Created { get; private set; }

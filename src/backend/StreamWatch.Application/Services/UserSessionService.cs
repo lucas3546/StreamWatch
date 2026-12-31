@@ -30,7 +30,7 @@ public class UserSessionService : IUserSessionService
             ProfilePicName = request.PictureFilename,
             RoomId = request.RoomId,
             ConnectionId = request.ConnectionId,
-            EnteredAt = DateTime.UtcNow,
+            EnteredAt = request.EnteredAt ?? DateTime.UtcNow,
         };
 
         var id = await _userSessionRepository.Create(session);

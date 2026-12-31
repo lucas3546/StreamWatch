@@ -5,6 +5,7 @@ import { FaUserCheck } from "react-icons/fa";
 import ProfilePic from "../../avatar/ProfilePic";
 import type { IconType } from "react-icons";
 import { IoIosRadio } from "react-icons/io";
+import { getNotificationRoute } from "../../../utils/notificationRoute";
 import Icon from "../../icon/Icon";
 
 interface NotificationMenuItemProps {
@@ -19,7 +20,7 @@ export default function NotificationMenuItem({
   let imageUrl: string | undefined;
   let icon: IconType;
   let message: React.ReactNode;
-  let route: string;
+  const route = getNotificationRoute(notificationModel);
 
   switch (notificationModel.type) {
     case "FriendInvitation":
@@ -34,7 +35,6 @@ export default function NotificationMenuItem({
           </span>
         </>
       );
-      route = `profile/${notificationModel.fromUserId}`;
       break;
     case "FriendRequestAccepted":
       imageUrl = notificationModel.pictureUrl;
@@ -49,7 +49,6 @@ export default function NotificationMenuItem({
           </span>
         </>
       );
-      route = `profile/${notificationModel.fromUserId}`;
       break;
     case "RoomInvitation":
       imageUrl = notificationModel.pictureUrl;
@@ -64,14 +63,15 @@ export default function NotificationMenuItem({
           </span>
         </>
       );
-      route = "friends" + notificationModel.payload;
       break;
   }
 
   return (
     <li
       className="px-4 py-2 hover:bg-neutral-600 border-b border-b-defaultbordercolor cursor-pointer flex flex-row items-center gap-2"
-      onClick={() => onNotificationClick(notificationModel.id, route)}
+      onClick={() => {
+        if (route) onNotificationClick(notificationModel.id, route);
+      }}
     >
       <div className="mb-auto">
         {imageUrl || notificationModel.fromUserName ? (

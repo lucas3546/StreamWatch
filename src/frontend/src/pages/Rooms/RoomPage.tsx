@@ -56,18 +56,30 @@ export default function RoomPage() {
     const chatHandlers = new RoomHubChatHandlers(connection, userId);
     const playlistHandlers = new RoomHubPlaylistHandlers(connection);
 
+    let active = true;
     const onRoomClosed = (closedRoomId: string) => {
       if (closedRoomId !== roomId) return;
       useRoomStore.getState().reset();
       window.location.replace("/");
     };
+    const leaveBlockedRoom = () => {
+      if (!active) return;
+      active = false;
+      useRoomStore.getState().reset();
+      alert("You cannot enter this room because you have been blocked from it.");
+      window.location.replace("/");
+    };
+    const onRoomBlocked = (blockedRoomId: string) => {
+      if (blockedRoomId === roomId) leaveBlockedRoom();
+    };
+
     connection.on("RoomClosed", onRoomClosed);
+    connection.on("RoomBlocked", onRoomBlocked);
     generalHandlers.registerAll();
     userHandlers.registerAll();
     chatHandlers.registerAll();
     playlistHandlers.registerAll();
 
-    let active = true;
     const join = async () => {
       try {
         const clockOffset = await service.clockOffset();
@@ -77,6 +89,10 @@ export default function RoomPage() {
         previousConnectionId.current = connection.connectionId;
         await service.connectToRoom(roomId, previous);
       } catch (error) {
+        if (String(error).includes("ROOM_BLOCKED")) {
+          leaveBlockedRoom();
+          return;
+        }
         if (!active || connection.state !== "Connected") return;
         console.error("Unable to join room", error);
         alert(String(error).includes("USER_ALREADY_IN_ROOM")
@@ -91,6 +107,7 @@ export default function RoomPage() {
       active = false;
       useRoomStore.setState({ joined: false, liveButtonAlive: "sync" });
       connection.off("RoomClosed", onRoomClosed);
+      connection.off("RoomBlocked", onRoomBlocked);
       generalHandlers.unregisterAll();
       userHandlers.unregisterAll();
       chatHandlers.unregisterAll();

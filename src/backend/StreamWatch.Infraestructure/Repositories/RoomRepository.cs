@@ -16,12 +16,14 @@ public class RoomRepository : IRoomRepository
 {
     private readonly IDatabase _database;
     private readonly IRedisCollection<RoomCache> _rooms;
+    private readonly IRedisCollection<RoomBlockedUsers> _blockedUsers;
     private readonly ICurrentUserService _user;
 
     public RoomRepository(RedisConnectionProvider provider, ICurrentUserService currentUser, IConnectionMultiplexer redis)
     {
         _database = redis.GetDatabase();
         _rooms = (RedisCollection<RoomCache>)provider.RedisCollection<RoomCache>();
+        _blockedUsers = provider.RedisCollection<RoomBlockedUsers>();
         _user = currentUser;
     }
 
@@ -45,6 +47,44 @@ public class RoomRepository : IRoomRepository
 
     public async Task<RoomCache?> GetByIdAsync(string id, CancellationToken ct = default)
         => await _rooms.FindByIdAsync(id);
+
+    public async Task<IReadOnlyList<BlockedRoomUser>> GetBlockedUsersAsync(string roomId)
+    {
+        var blocks = await _blockedUsers.FindByIdAsync(roomId);
+        return blocks?.Users ?? [];
+    }
+
+    public async Task<bool> IsUserBlockedAsync(string roomId, string accountId)
+    {
+        var users = await GetBlockedUsersAsync(roomId);
+        return users.Any(user => user.AccountId == accountId);
+    }
+
+    public async Task BlockUserAsync(string roomId, BlockedRoomUser user)
+    {
+        var blocks = await _blockedUsers.FindByIdAsync(roomId);
+        if (blocks == null)
+        {
+            await _blockedUsers.InsertAsync(new RoomBlockedUsers { RoomId = roomId, Users = [user] });
+            return;
+        }
+
+        if (blocks.Users.Exists(blocked => blocked.AccountId == user.AccountId)) return;
+
+        blocks.Users.Add(user);
+        await _blockedUsers.UpdateAsync(blocks);
+    }
+
+    public async Task UnblockUserAsync(string roomId, string accountId)
+    {
+        var blocks = await _blockedUsers.FindByIdAsync(roomId);
+        if (blocks == null || blocks.Users.RemoveAll(user => user.AccountId == accountId) == 0) return;
+
+        if (blocks.Users.Count == 0)
+            await _blockedUsers.DeleteAsync(blocks);
+        else
+            await _blockedUsers.UpdateAsync(blocks);
+    }
 
     public async Task<string> SaveAsync(RoomCache room, CancellationToken ct = default)
     {

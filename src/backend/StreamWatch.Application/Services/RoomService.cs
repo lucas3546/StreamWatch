@@ -225,6 +225,9 @@ public class RoomService : IRoomService
         await using var lease = await _roomRepository.LockAsync(request.RoomId);
         var room = await _roomRepository.GetByIdAsync(request.RoomId);
         if (room is null) return Result<PlaylistVideoItem>.Failure(new NotFoundError("Room not found!"));
+        if (await _roomRepository.IsUserBlockedAsync(request.RoomId, _user.Id))
+            return Result<PlaylistVideoItem>.Failure(new ValidationError("You are blocked from this room."));
+
         room.PlaylistVideoItems.Add(playlistVideoItem);
 
         await _roomRepository.UpdateAsync(room);

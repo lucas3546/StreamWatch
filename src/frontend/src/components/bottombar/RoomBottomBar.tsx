@@ -7,6 +7,7 @@ import RoomInviteModal from "../modals/RoomInviteModal";
 import RoomInfoModal from "../modals/RoomInfoModal";
 import ReportModal from "../modals/ReportModal";
 import Icon from "../icon/Icon";
+import { FaCrown } from "react-icons/fa";
 import { IoFlagOutline } from "react-icons/io5";
 import CloseRoomModal from "../modals/CloseRoomModal";
 import { useUser } from "../../contexts/UserContext";
@@ -18,11 +19,17 @@ export default function RoomBottomBar() {
   const { user } = useUser();
 
   return (
-    <div className="flex w-full flex-row items-center gap-2 bg-neutral-900 border-t border-defaultbordercolor h-full p-1 overflow-hidden overflow-x-auto md:bg-navigation md:border-transparent">
+    <div className="flex w-full flex-row items-center gap-2 bg-neutral-900 border-t border-defaultbordercolor h-full p-1 overflow-hidden overflow-x-auto md:bg-navigation md:border-transparent overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
       <div className="flex items-center gap-2 flex-shrink-0">
+        {isLeader && (
+          <button title="You are the owner of this room" className="ml-2 inline-flex shrink-0 items-center gap-1 rounded-full bg-neutral-700 px-2 py-1 text-sm text-[#EABF55]  hover:bg-neutral-600 ">
+            <FaCrown size={24} aria-hidden="true" />
+            Owner
+          </button>
+        )}
         <PlaylistModal />
-        {isLeader && <RoomSettingsModal />}
         <RoomInviteModal />
+        {isLeader && <RoomSettingsModal />}
         <RoomInfoModal />
         <ReportModal
           reportType="Room"

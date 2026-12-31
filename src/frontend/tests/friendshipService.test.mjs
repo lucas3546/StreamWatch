@@ -10,10 +10,10 @@ const vite = await createServer({
 after(() => vite.close());
 
 const { api } = await vite.ssrLoadModule("/src/services/api.ts");
-const { acceptFriendshipRequest, declineFriendshipRequest } =
+const { getFriends, sendFriendshipRequest, acceptFriendshipRequest, declineFriendshipRequest } =
   await vite.ssrLoadModule("/src/services/friendshipService.ts");
 
-test("friend request actions use the existing friendship endpoints", async () => {
+test("bulk lookup and friend request actions use the existing friendship endpoints", async () => {
   const requests = [];
   const originalAdapter = api.defaults.adapter;
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -28,9 +28,13 @@ test("friend request actions use the existing friendship endpoints", async () =>
   };
 
   try {
+    await getFriends();
+    await sendFriendshipRequest("recipient");
     await acceptFriendshipRequest("requester");
     await declineFriendshipRequest("requester");
     assert.deepEqual(requests, [
+      { method: "get", url: "/friendship/all" },
+      { method: "post", url: "/friendship/requests/send/recipient" },
       { method: "put", url: "/friendship/requests/accept/requester" },
       { method: "delete", url: "/friendship/remove/requester" },
     ]);

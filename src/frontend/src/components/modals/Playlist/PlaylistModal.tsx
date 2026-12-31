@@ -77,7 +77,7 @@ export default function PlaylistModal() {
       title="Playlist"
       isOpen={isOpen}
       setIsOpen={setIsOpen}
-      openButtonClassname="bg-neutral-700 text-sm py-1 px-3 rounded-2xl flex items-center ml-2 cursor-pointer hover:bg-neutral-600 transition-colors"
+      openButtonClassname="bg-neutral-700 text-sm py-1 px-3 rounded-2xl flex items-center cursor-pointer hover:bg-neutral-600 transition-colors"
       openButtonContent={openButtonContent}
       blurBackground={true}
     >

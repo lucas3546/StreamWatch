@@ -51,8 +51,8 @@ if (app.Environment.IsDevelopment())
     app.UseCors();
 }
 
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseMiddleware<BanCheckFactoryMiddleware>();
 app.UseAuthorization();
 app.UseStatusCodePages();

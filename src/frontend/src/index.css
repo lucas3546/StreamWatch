@@ -121,10 +121,6 @@
 }
 
 @layer utilities {
-    .room-sidebar .text-center {
-        @apply text-neutral-200;
-    }
-
     .room-sidebar li.bg-neutral-800 {
         @apply bg-semibackground;
     }

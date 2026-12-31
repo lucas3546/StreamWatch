@@ -57,15 +57,20 @@ export default function CreateRoomPage() {
       setIsLoading(false);
       window.location.href = "/room/" + response.roomId;
     } catch (err) {
-      setIsLoading(false)
-      const problem = err as ProblemDetails;
-      if (problem.errors) {
+      setIsLoading(false);
+      const problem = err as ProblemDetails | undefined;
+      if (problem?.status === 429) {
+        setGeneralError(`Room creation limit reached. ${problem.detail ?? "Try again shortly."}`);
+        return;
+      }
+
+      if (problem?.errors) {
         setFieldErrors(null);
         setFieldErrors(problem.errors);
         return;
       }
 
-      if (problem.detail) {
+      if (problem?.detail) {
         setGeneralError(problem.detail);
         return;
       }

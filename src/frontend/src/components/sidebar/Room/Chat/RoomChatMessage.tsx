@@ -41,7 +41,7 @@ export default function RoomChatMessage({
       className={`flex gap-1 ${!msg.isNotification && msg.fromMe ? "flex-row-reverse" : "flex-row"}`}
     >
       {msg.isNotification ? (
-        <div className="text-gray-300 text-center w-full">{msg.text}</div>
+        <div className="text-neutral-200 text-center w-full">{msg.text}</div>
       ) : (
         <div
           className={`flex w-full gap-2 ${

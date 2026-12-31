@@ -1,3 +1,4 @@
+import { Portal } from "@headlessui/react";
 import {
   MediaPlayer,
   MediaPlayerInstance,
@@ -9,7 +10,7 @@ import {
 import "./player.css";
 import { VideoLayout, type FullscreenChatProps } from "./video-layout";
 import type { RoomState } from "../types/RoomState";
-import { useEffect, useState, type PointerEvent, type ReactNode, type RefCallback, type RefObject } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type RefCallback, type RefObject } from "react";
 import { useRoomStore } from "../../stores/roomStore";
 
 import type { SubtitleTrack } from "../types/SubtitleTrack";
@@ -100,6 +101,7 @@ export default function VideoPlayer({
   ...chat
 }: VideoPlayerProps) {
   const playerKey = useRoomStore((state) => state.playerKey);
+  const fullscreenSidebarRef = useRef<HTMLElement>(null);
 
   const showControlsOnMouseMove = (event: PointerEvent) => {
     const media = player.current;
@@ -154,11 +156,15 @@ export default function VideoPlayer({
       </div>
       {fullscreenSidebar && (
         <aside
+          ref={fullscreenSidebarRef}
           aria-label="Room sidebar"
           className="m-3 flex shrink-0 cursor-auto self-stretch select-text [&>.room-sidebar]:rounded-2xl"
         >
           <FullscreenModalContext.Provider value={true}>
-            {fullscreenSidebar}
+            {/* Keep sidebar menus inside the fullscreen player and outside the scrolling list. */}
+            <Portal.Group target={fullscreenSidebarRef}>
+              {fullscreenSidebar}
+            </Portal.Group>
           </FullscreenModalContext.Provider>
         </aside>
       )}

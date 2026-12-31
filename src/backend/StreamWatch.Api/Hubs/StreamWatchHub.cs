@@ -16,11 +16,14 @@ public class StreamWatchHub : Hub
     private readonly ICurrentUserService _currentUserService;
     private readonly IUserSessionService _userSessionService;
     private readonly IRoomService _roomService;
+    private readonly RoomConnections _connections;
 
 
-    public StreamWatchHub(IUserSessionService userSessionService, IRoomService roomService, ICurrentUserService currentUserService, IRoomRepository rooms)
+    public StreamWatchHub(IUserSessionService userSessionService, IRoomService roomService, ICurrentUserService currentUserService, IRoomRepository rooms,
+        RoomConnections connections)
     {
         _rooms = rooms;
+        _connections = connections;
         _userSessionService = userSessionService;
         _roomService = roomService;
         _currentUserService = currentUserService;
@@ -61,7 +64,7 @@ public class StreamWatchHub : Hub
     [Authorize]
     public async Task ConnectToRoom(string roomId, string? previousConnectionId)
     {
-        if (!Ulid.TryParse(roomId, out _))
+        if (!Ulid.TryParse(roomId, out var id) || id.ToString() != roomId)
         {
             throw new HubException("Invalid roomId");
         }
@@ -76,6 +79,9 @@ public class StreamWatchHub : Hub
         var connectionId = Context.ConnectionId;
         await using var lease = await _rooms.LockAsync(roomId, Context.ConnectionAborted);
         var room = await _roomService.GetRoomByIdAsync(roomId) ?? throw new HubException("Room not found");
+        if (await _rooms.IsUserBlockedAsync(roomId, userId))
+            throw new HubException("ROOM_BLOCKED");
+
         var session = await _userSessionService.GetUserSessionInRoomAsync(roomId, userId);
         if (session != null && session.ConnectionId != connectionId && session.ConnectionId != previousConnectionId)
         {
@@ -92,7 +98,10 @@ public class StreamWatchHub : Hub
             }
 
             var result = await _userSessionService.CreateSessionAsync(new CreateSessionRequest(
-                name, userId, _currentUserService.ProfilePicUrl, roomId, connectionId));
+                name, userId, _currentUserService.ProfilePicUrl, roomId, connectionId)
+            {
+                EnteredAt = session?.EnteredAt
+            });
             if (!result.IsSuccess)
             {
                 throw new HubException(result.Error?.Message);
@@ -112,12 +121,79 @@ public class StreamWatchHub : Hub
         }
 
         Context.Items[JoinedRoom] = roomId;
+        _connections.Track(Context);
         await Groups.AddToGroupAsync(connectionId, roomId);
         var users = await _userSessionService.GetUsersFromRoomAsync(roomId);
 
         room.Subtitle = await _roomService.GetCurrentSubtitleAsync(room);
         await Clients.Caller.SendAsync("RoomJoined", room,
-            users.Select(x => new BasicUserRoomModel(x.UserId, x.UserName, x.ProfilePicName)).ToArray());
+            users.OrderBy(x => x.EnteredAt).Select(x => new BasicUserRoomModel(x.UserId, x.UserName, x.ProfilePicName)).ToArray());
+    }
+
+    [Authorize]
+    public async Task KickRoomUser(string roomId, string accountId)
+    {
+        await using var lease = await LockRoomForModeration(roomId);
+        var room = await RequireRoomLeader(roomId);
+        if (accountId == room.LeaderAccountId)
+            throw new HubException("You cannot block yourself.");
+
+        var session = await _userSessionService.GetUserSessionInRoomAsync(roomId, accountId);
+        if (session == null)
+            throw new HubException("This user is no longer in the room.");
+
+        await _rooms.BlockUserAsync(roomId, new BlockedRoomUser(accountId, session.UserName));
+
+        try
+        {
+            await Groups.RemoveFromGroupAsync(session.ConnectionId, roomId);
+            var removed = await _userSessionService.RemoveSessionAsync(session.ConnectionId);
+            if (!removed.IsSuccess)
+                throw new HubException("Could not remove the room session.");
+
+            await _roomService.DecreaseUserCount(room, accountId);
+            await Clients.Client(session.ConnectionId).SendAsync("RoomBlocked", roomId);
+            await Clients.Group(roomId).SendAsync("UserLeftRoom", accountId);
+        }
+        finally
+        {
+            _connections.Abort(session.ConnectionId);
+        }
+    }
+
+    [Authorize]
+    public async Task<BlockedRoomUser[]> GetBlockedRoomUsers(string roomId)
+    {
+        await using var lease = await LockRoomForModeration(roomId);
+        await RequireRoomLeader(roomId);
+        var blockedUsers = await _rooms.GetBlockedUsersAsync(roomId);
+        return blockedUsers.OrderBy(user => user.UserName).ThenBy(user => user.AccountId).ToArray();
+    }
+
+    [Authorize]
+    public async Task UnblockRoomUser(string roomId, string accountId)
+    {
+        await using var lease = await LockRoomForModeration(roomId);
+        await RequireRoomLeader(roomId);
+        await _rooms.UnblockUserAsync(roomId, accountId);
+    }
+
+    private Task<IAsyncDisposable> LockRoomForModeration(string roomId)
+    {
+        if (!Ulid.TryParse(roomId, out var id) || id.ToString() != roomId)
+            throw new HubException("Invalid roomId");
+
+        return _rooms.LockAsync(roomId, Context.ConnectionAborted);
+    }
+
+    private async Task<RoomCache> RequireRoomLeader(string roomId)
+    {
+        await RequireSession(roomId);
+        var room = await _roomService.GetRoomByIdAsync(roomId) ?? throw new HubException("Room not found");
+        if (room.LeaderAccountId != Context.UserIdentifier)
+            throw new HubException("Only the room leader can manage blocked users.");
+
+        return room;
     }
 
     [Authorize]
@@ -220,6 +296,7 @@ public class StreamWatchHub : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
+        _connections.Remove(Context.ConnectionId);
         try
         {
             var session = await _userSessionService.GetUserSessionAsync(Context.ConnectionId);

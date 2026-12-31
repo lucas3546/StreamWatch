@@ -41,8 +41,9 @@ public class RoomsController : ControllerBase
     }
 
     [HttpPost("create")]
-    [Authorize]
-    [EnableRateLimiting("OnceEvery5Minutes")]
+    [Authorize(Policy = ConfigureServices.AuthenticatedAccount)]
+    [EnableRateLimiting(ConfigureServices.RoomCreationLimit)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     [SwaggerOperation(Description = "Category must be an id returned by GET /v1/categories. CommunityVoting defaults to false (leader only). Omit the title or leave it blank to follow the current video. A custom title must contain 4 to 40 characters after trimming.")]
     [ProducesResponseType(typeof(CreateRoomResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -98,12 +99,14 @@ public class RoomsController : ControllerBase
 
 
     [HttpPost("send-message")]
-    [Authorize]
-    [EnableRateLimiting("OnceEvery5Seconds")]
+    [Authorize(Policy = ConfigureServices.AuthenticatedAccount)]
+    [EnableRateLimiting(ConfigureServices.MessageSendingLimit)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult> SendMessageAsync([FromForm] SendMessageRequest request)
+    public async Task<ActionResult> SendMessageAsync([FromForm] SendMessageRequest request,
+        [FromServices] IRoomRepository rooms)
     {
         _logger.LogInformation("Sending a message to the room Room={@RoomId} from UserId={@UserId}", request.RoomId, _currentUserService.Id);
 
@@ -116,10 +119,17 @@ public class RoomsController : ControllerBase
             return NotFound();
         }
 
+        var accountId = _currentUserService.Id;
+        if (accountId == null)
+            return Forbid();
+
         string? uploadedFileName = null;
 
         if (request.Image != null)
         {
+            if (await rooms.IsUserBlockedAsync(request.RoomId, accountId))
+                return Forbid();
+
             var uploadedFile = await _accountStorageService.UploadImageAsync(new UploadImageRequest(
                 request.Image.FileName,
                 request.Image.ContentType,
@@ -135,6 +145,11 @@ public class RoomsController : ControllerBase
 
             uploadedFileName = uploadedFile.Data?.thumbPublicUrl;
         }
+
+        // The upload can take time. Serialize the final check and send with a concurrent kick.
+        await using var lease = await rooms.LockAsync(request.RoomId, HttpContext.RequestAborted);
+        if (await rooms.IsUserBlockedAsync(request.RoomId, accountId))
+            return Forbid();
 
         if (request.Message.StartsWith("/wh "))
         {
@@ -167,6 +182,7 @@ public class RoomsController : ControllerBase
     }
 
     [HttpPost("playlist/add")]
+    [Authorize]
     [ProducesResponseType(typeof(PlaylistVideoItem), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
