@@ -24,6 +24,12 @@ import ReportsPage from "./pages/ReportsPage.tsx";
 import RoleProtectedRoutes from "./components/routes/RoleProtectedRoutes.tsx";
 import TermsConditionsPage from "./pages/TermsConditionsPage.tsx";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage.tsx";
+import AboutPage from "./pages/AboutPage.tsx";
+import AboutContentPage from "./pages/AboutContentPage.tsx";
+import ContactPage from "./pages/ContactPage.tsx";
+import CommunityGuidelinesPage from "./pages/CommunityGuidelinesPage.tsx";
+import AboutSectionLayout from "./layouts/AboutSectionLayout.tsx";
+
 const router = createBrowserRouter([
   {
     element: (
@@ -55,8 +61,17 @@ const router = createBrowserRouter([
 
       { path: "/register", element: <RegisterPage /> },
       { path: "/login", element: <LoginPage /> },
-      {path: "/terms-and-conditions", element: <TermsConditionsPage />},
-      {path: "/privacy-policy", element: <PrivacyPolicyPage />},
+      { path: "/about", element: <AboutPage /> },
+      {
+        element: <AboutSectionLayout />,
+        children: [
+          { path: "/about/project", element: <AboutContentPage /> },
+          { path: "/privacy-policy", element: <PrivacyPolicyPage /> },
+          { path: "/terms-and-conditions", element: <TermsConditionsPage /> },
+          { path: "/about/contact", element: <ContactPage /> },
+          { path: "/about/community-guidelines", element: <CommunityGuidelinesPage /> },
+        ],
+      },
       {
         //PROTECTED ROUTES
         element: <ProtectedRoutes></ProtectedRoutes>,

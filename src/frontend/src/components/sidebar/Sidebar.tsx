@@ -13,9 +13,7 @@ import { RxAvatar } from "react-icons/rx";
 import { IoIosFlag } from "react-icons/io";
 import { useUser } from "../../contexts/UserContext";
 import { useNavigate } from "react-router";
-import { GoLaw } from "react-icons/go";
-import { MdOutlinePrivacyTip } from "react-icons/md";
-import { MdLock } from "react-icons/md";
+import { MdInfoOutline, MdLock } from "react-icons/md";
 interface SidebarProps {
   sidebarIsOpen: boolean;
   setSidebarOpen: Dispatch<SetStateAction<boolean>>;
@@ -131,16 +129,7 @@ export default function Sidebar({
               ></SidebarItemLink>
             </>
           )}
-          <SidebarItemLink
-                icon={MdOutlinePrivacyTip}
-                label="Privacy"
-                href="/privacy-policy"
-              ></SidebarItemLink>
-              <SidebarItemLink
-                icon={GoLaw}
-                label="Terms (T&C)"
-                href="/terms-and-conditions"
-              ></SidebarItemLink>
+          <SidebarItemLink icon={MdInfoOutline} label="About" href="/about" />
         </div>
       </aside>
     </>
