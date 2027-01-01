@@ -14,7 +14,11 @@ public interface IIdentityService
      Task<Account?> FindUserByUserNameAsync(string userName);
      Task<IEnumerable<UserSearchResultModel>> SearchUsersPagedAsync(string username, int pageNumber, int pageSize);
      Task<int> CountAccountsAsync();
-     Task<string> GetRoleFromUserAsync(Account account);
+     Task<string?> GetRoleFromUserAsync(Account account);
+     Task<string?> GetAccountRoleAsync(string accountId);
+     Task<List<ManagedAccount>> ListPrivilegedAccountsAsync();
+     Task<ManagedAccount?> GetManagedAccountAsync(string accountId);
+     Task<Result<ManagedAccount>> ChangeRoleAsync(string accountId, string role, bool confirmSelfDemotion);
      Task<bool> VerifyPasswordAsync(Account account, string password);
      Task<bool> DeleteUserAsync(Account account);
 }

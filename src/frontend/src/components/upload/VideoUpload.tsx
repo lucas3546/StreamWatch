@@ -4,7 +4,9 @@ import { MdOutlineVideoFile } from "react-icons/md";
 import SubtitleUpload from "./SubtitleUpload";
 import type { SubtitleSelection } from "../../utils/subtitleFile";
 
-const videoExtension = /\.(mp4|webm|ogg)$/i;
+const videoFormats = ".mp4,.avi,.mov,.webm";
+const videoExtensions = videoFormats.split(",");
+const videoFormatLabel = "MP4, AVI, MOV, or WebM";
 
 interface VideoUploadProps {
   onFileSelect?: (file: File | null) => void;
@@ -38,10 +40,11 @@ export function VideoUpload({ onFileSelect, disabled, finalized, subtitle, onSub
     if (!file || disabled) return;
 
     onSubtitle(undefined);
+    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
     const validationError = file.size === 0
       ? "This file is empty. Choose another video."
-      : !videoExtension.test(file.name)
-        ? "Choose an MP4, WebM, or Ogg video."
+      : !videoExtensions.includes(extension)
+        ? `Choose a video in one of these formats: ${videoFormatLabel}.`
         : null;
 
     setError(validationError);
@@ -69,7 +72,7 @@ export function VideoUpload({ onFileSelect, disabled, finalized, subtitle, onSub
       <input
         ref={inputRef}
         type="file"
-        accept=".mp4,.webm,.ogg"
+        accept={`${videoFormats},video/webm`}
         onChange={handleFileChange}
         disabled={disabled || finalized}
         className="hidden"
@@ -103,7 +106,7 @@ export function VideoUpload({ onFileSelect, disabled, finalized, subtitle, onSub
         <span className="text-sm font-semibold text-white">
           {selection ? "Choose a different video" : "Choose a video"}
         </span>
-        {!selection && <span className="text-xs text-neutral-400">MP4, WebM, or Ogg</span>}
+        {!selection && <span className="text-xs text-neutral-400">{videoFormatLabel}</span>}
       </button>
       {selection && previewState !== "ready" && (
         <p role="status" className="text-xs text-neutral-400">

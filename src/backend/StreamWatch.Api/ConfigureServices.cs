@@ -17,6 +17,7 @@ using StreamWatch.Api.Infraestructure.Middlewares;
 using StreamWatch.Api.Infraestructure.Services;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Core.Options;
+using StreamWatch.Core.Constants;
 using StreamWatch.Infraestructure.Services;
 
 namespace StreamWatch.Api;
@@ -25,6 +26,7 @@ public static class ConfigureServices
 {
     internal const string RoomCreationLimit = "RoomCreation";
     internal const string MessageSendingLimit = "MessageSending";
+    internal const string Administration = "Administration";
     internal const string AuthenticatedAccount = "AuthenticatedAccount";
 
     private static string? GetAuthenticatedUserId(HttpContext context)
@@ -94,6 +96,25 @@ public static class ConfigureServices
 
                  options.Events = new JwtBearerEvents
                  {
+                     OnTokenValidated = async context =>
+                     {
+                         if (context.Principal?.Identity is not ClaimsIdentity identity) return;
+                         var accountId = identity.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                         if (string.IsNullOrWhiteSpace(accountId)) return;
+
+                         // Resolve role membership from Identity on each request so old JWTs cannot retain privileges.
+                         var accounts = context.HttpContext.RequestServices.GetRequiredService<IIdentityService>();
+                         var role = await accounts.GetAccountRoleAsync(accountId);
+                         if (role is null)
+                         {
+                             context.Fail("Account not found.");
+                             return;
+                         }
+
+                         foreach (var claim in identity.FindAll(identity.RoleClaimType).ToArray())
+                             identity.RemoveClaim(claim);
+                         identity.AddClaim(new Claim(identity.RoleClaimType, role));
+                     },
                      OnMessageReceived = context =>
                      {
                          var accessToken = context.Request.Query["access_token"];
@@ -118,8 +139,12 @@ public static class ConfigureServices
                 .RequireAuthenticatedUser()
                 .RequireAssertion(context =>
                     !string.IsNullOrWhiteSpace(context.User.FindFirstValue(ClaimTypes.NameIdentifier))));
+            options.AddPolicy(Administration, policy =>
+                policy.RequireAuthenticatedUser()
+                    .RequireClaim(ClaimTypes.NameIdentifier)
+                    .RequireRole(Roles.Admin));
             options.AddPolicy("Moderation", policy =>
-                policy.RequireRole("Admin", "Mod")
+                policy.RequireRole(Roles.Admin, Roles.Mod)
             );
         });    
          

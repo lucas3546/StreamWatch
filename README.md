@@ -20,7 +20,7 @@ temporary user-uploaded media via **S3 providers**.
 
 - Real-time room-based media synchronization across multiple users
 - YouTube video synchronization using shared playback state and timestamps
-- **User-uploaded media support** via S3-compatible storage
+- **User-uploaded media support** via S3-compatible storage, including WebM (.webm) with VP8 or VP9 video
 - Thumbnail generation using **FFmpeg** (video) and **libvips** (images/gifs)
 - Public and private rooms with real-time chat
 - **Rich chat features:**

@@ -90,6 +90,9 @@ export default function Sidebar({
             ></SidebarItemLink>
           </>
         )}
+        {user?.role === "Admin" && (
+          <SidebarItemLink icon={MdLock} label="User management" href="/administration/users" />
+        )}
         {canModerate && (
           <>
             <SidebarItemLink icon={IoIosFlag} label="Reports" href="/reports" />

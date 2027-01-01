@@ -1,3 +1,4 @@
+import ManageUserRoleModal from "../components/modals/ManageUserRoleModal";
 import { useNavigate, useParams } from "react-router";
 import ProfilePic from "../components/avatar/ProfilePic";
 import { useEffect, useState } from "react";
@@ -236,6 +237,9 @@ export default function ProfilePage() {
                 </>
               }
             ></ReportModal>
+            {user?.role === "Admin" && profileData?.userId === accountId && accountId && (
+              <ManageUserRoleModal key={accountId} accountId={accountId} />
+            )}
             {(user?.role === "Admin" || user?.role == "Mod") && profileData && (
               <>
                 <BanUserModal

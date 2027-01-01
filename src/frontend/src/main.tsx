@@ -1,3 +1,4 @@
+import UserManagementPage from "./pages/UserManagementPage.tsx";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./components/notifications/toasts.css";
@@ -84,6 +85,10 @@ const router = createBrowserRouter([
           { path: "/profile/:accountId", element: <ProfilePage /> },
           { path: "/storage", element: <StoragePage /> },
         ],
+      },
+      {
+        element: <RoleProtectedRoutes allowedRoles={["Admin"]} />,
+        children: [{ path: "/administration/users", element: <UserManagementPage /> }],
       },
       {
         element: <RoleProtectedRoutes allowedRoles={["Mod", "Admin"]}></RoleProtectedRoutes>,

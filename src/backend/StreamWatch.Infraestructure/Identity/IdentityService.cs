@@ -1,10 +1,14 @@
+using System.Data;
 using Microsoft.AspNetCore.Identity;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using StreamWatch.Application.Common.Interfaces;
 using StreamWatch.Application.Common.Models;
 using StreamWatch.Core.Constants;
 using StreamWatch.Core.Entities;
 using StreamWatch.Core.Identity;
+using StreamWatch.Core.Errors;
+using StreamWatch.Infraestructure.Persistence;
 
 namespace StreamWatch.Infraestructure.Identity;
 
@@ -13,12 +17,14 @@ public class IdentityService : IIdentityService
     private readonly UserManager<Account> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly ICurrentUserService _user;
+    private readonly ApplicationDbContext _context;
 
-    public IdentityService(UserManager<Account> userManager, RoleManager<IdentityRole> roleManager, ICurrentUserService currentUserService)
+    public IdentityService(UserManager<Account> userManager, RoleManager<IdentityRole> roleManager, ICurrentUserService currentUserService, ApplicationDbContext context)
     {
         _userManager = userManager;
         _roleManager = roleManager;
         _user = currentUserService;
+        _context = context;
     }
 
     public async Task<(IEnumerable<string> errors, Account? account)> RegisterAsync(string email, string username, string password, string refreshToken)
@@ -88,11 +94,98 @@ public class IdentityService : IIdentityService
         return user;
     }
 
-    public async Task<string?> GetRoleFromUserAsync(Account account)
-    {
-        var roles = await _userManager.GetRolesAsync(account);
+    public Task<string?> GetRoleFromUserAsync(Account account) => GetAccountRoleAsync(account.Id);
 
-        return roles.FirstOrDefault();
+    public Task<string?> GetAccountRoleAsync(string accountId) =>
+        AccountsWithRoles().Where(account => account.Id == accountId)
+            .Select(account => account.Role).SingleOrDefaultAsync();
+
+    public Task<List<ManagedAccount>> ListPrivilegedAccountsAsync() =>
+        AccountsWithRoles().Where(account => account.Role == Roles.Admin || account.Role == Roles.Mod)
+            .OrderBy(account => account.Role).ThenBy(account => account.UserName).ToListAsync();
+
+    public Task<ManagedAccount?> GetManagedAccountAsync(string accountId) =>
+        AccountsWithRoles().SingleOrDefaultAsync(account => account.Id == accountId);
+
+    private IQueryable<ManagedAccount> AccountsWithRoles()
+    {
+        var memberships = from membership in _context.UserRoles
+                          join role in _context.Roles on membership.RoleId equals role.Id
+                          select new { membership.UserId, role.Name };
+
+        return _userManager.Users.Select(account => new ManagedAccount
+        {
+            Id = account.Id,
+            UserName = account.UserName,
+            Email = account.Email,
+            Role = memberships.Any(role => role.UserId == account.Id && role.Name == Roles.Admin) ? Roles.Admin :
+                memberships.Any(role => role.UserId == account.Id && role.Name == Roles.Mod) ? Roles.Mod : Roles.User
+        });
+    }
+
+    public async Task<Result<ManagedAccount>> ChangeRoleAsync(string accountId, string role, bool confirmSelfDemotion)
+    {
+        if (role != Roles.Admin && role != Roles.Mod && role != Roles.User)
+            return Result<ManagedAccount>.Failure(new ValidationError("role", "Select Admin, Mod, or User."));
+
+        // Keep membership changes together and prevent concurrent demotions from removing the last admin.
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        try
+        {
+            var account = await _userManager.FindByIdAsync(accountId);
+            if (account is null)
+                return Result<ManagedAccount>.Failure(new NotFoundError("Account not found."));
+
+            var currentRoles = await _userManager.GetRolesAsync(account);
+            if (currentRoles.Contains(Roles.Admin) && role != Roles.Admin)
+            {
+                if (accountId == _user.Id && !confirmSelfDemotion)
+                    return Result<ManagedAccount>.Failure(new ValidationError("confirmSelfDemotion", "Confirm that you want to remove your own admin privileges."));
+
+                var adminCount = await AccountsWithRoles().CountAsync(user => user.Role == Roles.Admin);
+                if (adminCount <= 1)
+                    return Result<ManagedAccount>.Failure(new ConflictError("At least one administrator must remain."));
+            }
+
+            var rolesToRemove = currentRoles.Where(currentRole => currentRole != role).ToList();
+            if (rolesToRemove.Count > 0)
+            {
+                var removal = await _userManager.RemoveFromRolesAsync(account, rolesToRemove);
+                if (!removal.Succeeded)
+                    return RoleUpdateFailure(removal);
+            }
+
+            if (!currentRoles.Contains(role))
+            {
+                var addition = await _userManager.AddToRoleAsync(account, role);
+                if (!addition.Succeeded)
+                    return RoleUpdateFailure(addition);
+            }
+
+            await transaction.CommitAsync();
+            return Result<ManagedAccount>.Success(new ManagedAccount
+            {
+                Id = account.Id,
+                UserName = account.UserName,
+                Email = account.Email,
+                Role = role
+            });
+        }
+        catch (Exception error) when (
+            (error as PostgresException ?? error.InnerException as PostgresException)?.SqlState
+                == PostgresErrorCodes.SerializationFailure)
+        {
+            return Result<ManagedAccount>.Failure(new ConflictError("Roles changed concurrently. Reload the account and try again."));
+        }
+    }
+
+    private static Result<ManagedAccount> RoleUpdateFailure(IdentityResult result)
+    {
+        if (result.Errors.Any(error => error.Code == nameof(IdentityErrorDescriber.ConcurrencyFailure)))
+            return Result<ManagedAccount>.Failure(new ConflictError("The account changed concurrently. Reload it and try again."));
+
+        var message = string.Join(" ", result.Errors.Select(error => error.Description));
+        return Result<ManagedAccount>.Failure(new ValidationError("role", message));
     }
 
     public async Task<bool> VerifyPasswordAsync(Account account, string password)

@@ -105,6 +105,6 @@ public class S3StorageService : IStorageService
 
     public string GetPublicUrl(string filePath)
     {
-        return $"{_publicUrl}/{filePath}";
+        return string.IsNullOrEmpty(filePath) ? string.Empty : $"{_publicUrl}/{filePath}";
     }
 }

@@ -29,17 +29,6 @@ public class StreamWatchHub : Hub
         _currentUserService = currentUserService;
     }
 
-    public override async Task OnConnectedAsync()
-    {
-        var role = _currentUserService.Role;
-        if (role == Roles.Mod || role == Roles.Admin)
-        {
-            await Groups.AddToGroupAsync(Context.ConnectionId, "Moderation");
-        }
-
-        await base.OnConnectedAsync();
-    }
-
     public async Task JoinRoomCreatedCategoryGroup(string category, [FromServices] ICategoryService categories)
     {
         if (string.IsNullOrWhiteSpace(category) || category.Length > 32) throw new HubException("Invalid category");

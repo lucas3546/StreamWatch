@@ -12,9 +12,12 @@ namespace StreamWatch.Application.Events.Handlers
     public class CreateReportEventHandler : IEventHandler<CreateReportEvent>
     {
         private readonly IRealtimeMessengerService _realtimeMessengerService;
-        public CreateReportEventHandler(IRealtimeMessengerService realtimeMessengerService)
+        private readonly IIdentityService _accounts;
+
+        public CreateReportEventHandler(IRealtimeMessengerService realtimeMessengerService, IIdentityService accounts)
         {
             _realtimeMessengerService = realtimeMessengerService;
+            _accounts = accounts;
         }
         public async Task HandleAsync(CreateReportEvent @event, CancellationToken cancellationToken = default)
         {
@@ -27,7 +30,9 @@ namespace StreamWatch.Application.Events.Handlers
             @event.report.State.ToString(),
             @event.report.CreatedAt);
 
-            await _realtimeMessengerService.SendToGroupAsync("Moderation", "ReceiveReport", reportNotification);            
+            var recipients = await _accounts.ListPrivilegedAccountsAsync();
+            await Task.WhenAll(recipients.Select(account =>
+                _realtimeMessengerService.SendToUserAsync(account.Id, "ReceiveReport", reportNotification)));
         }
     }
 }

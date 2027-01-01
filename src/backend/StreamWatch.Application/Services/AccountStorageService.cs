@@ -241,19 +241,16 @@ public class AccountStorageService : IAccountStorageService
                 return Result.Failure(new ValidationError("File type does not match"));
             }
 
-            // Generate thumbnail
-            await using var thumbStream =
-                await _mediaProcessingService.GenerateThumbnailFromVideoUrlAsync(
-                    uploadedVideo.PublicUrl);
+            // Thumbnail generation is optional once the uploaded file passes validation.
+            await using var thumbStream = await TryGenerateVideoThumbnailAsync(uploadedVideo.PublicUrl);
+            if (thumbStream is not null && thumbStream.Length > 0)
+            {
+                var thumbName = $"{Guid.NewGuid()}.webp";
+                var uploadedThumbnail = await _storageService.UploadAsync(thumbStream, thumbName, "image/webp");
+                media.ThumbnailFileName = uploadedThumbnail.FileName;
+            }
 
-            var thumbName = $"{Guid.NewGuid()}.webp";
-
-            var uploadedThumbnail = await _storageService.UploadAsync(thumbStream, thumbName, "image/webp");
-
-
-            // Update media
             media.Status = MediaStatus.Uploaded;
-            media.ThumbnailFileName = uploadedThumbnail.FileName;
             media.BucketName = uploadedVideo.BucketName;
             media.ExpiresAt = DateTime.UtcNow.AddHours(24);
 
@@ -279,6 +276,19 @@ public class AccountStorageService : IAccountStorageService
         }
     }
 
+
+    private async Task<Stream?> TryGenerateVideoThumbnailAsync(string videoUrl)
+    {
+        try
+        {
+            return await _mediaProcessingService.GenerateThumbnailFromVideoUrlAsync(videoUrl);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not generate a thumbnail for the uploaded video");
+            return null;
+        }
+    }
 
     public async Task<IEnumerable<MediaModel>> GetAllMediaFiles()
     {

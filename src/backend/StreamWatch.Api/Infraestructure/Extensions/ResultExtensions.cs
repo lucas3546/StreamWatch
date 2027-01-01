@@ -16,6 +16,7 @@ public static class ResultExtensions
         var (statusCode, title) = error switch
         {
             AccountRegistrationError => (StatusCodes.Status400BadRequest, "AccountRegistrationFailed"),
+            ConflictError => (StatusCodes.Status409Conflict, "Conflict"),
             NotFoundError => (StatusCodes.Status404NotFound, "NotFound"),
             _ => (StatusCodes.Status400BadRequest, "BadRequest")
         };
